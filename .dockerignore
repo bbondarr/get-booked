@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.env
+.env.*
+samples
+docs
+*.log
+src/Infrastructure/Sources/Storage/generated

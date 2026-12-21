@@ -1,0 +1,208 @@
+// Data model from docs/DECISIONS.md (section 6, D5–D26).
+// Prisma types never leave src/Infrastructure/Sources/Storage (ts-storage-005, D26).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/Infrastructure/Sources/Storage/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CastingKind {
+  request
+  go_see
+}
+
+enum CastingStatus {
+  active
+  cancelled
+}
+
+enum ResearchStatus {
+  pending
+  running
+  done
+  failed
+  skipped
+}
+
+/// What an incoming email did to a casting (D11).
+enum CastingEmailEffect {
+  created
+  duplicate
+  change_detected
+}
+
+/// A model (person) using the service. Everything is keyed by model id (N1, D5).
+model FashionModel {
+  id                    String   @id @default(uuid()) @db.Uuid
+  name                  String
+  timezone              String   @default("Europe/Rome") // D9
+  language              String   @default("en") // D25
+  telegramChatId        BigInt?  @unique // D12
+  /// Encrypted at rest (D15, risks).
+  googleRefreshTokenEnc String?
+  /// Gmail history cursor for polling (D6).
+  gmailHistoryId        String?
+  createdAt             DateTime @default(now()) @db.Timestamptz
+  updatedAt             DateTime @updatedAt @db.Timestamptz
+
+  castings      Casting[]
+  sourceEmails  SourceEmail[]
+  telegramCodes TelegramLinkCode[]
+
+  @@map("models")
+}
+
+/// One-time deep-link codes for linking a Telegram chat (D12).
+model TelegramLinkCode {
+  code      String    @id
+  modelId   String    @db.Uuid
+  expiresAt DateTime  @db.Timestamptz
+  usedAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  model FashionModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@map("telegram_link_codes")
+}
+
+/// Agency and its PDF template (D20).
+model Agency {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  emailDomain String   @unique // e.g. fashionmodel.it (D13)
+  template    String // parser module id
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  bookingAgents BookingAgent[]
+  castings      Casting[]
+
+  @@map("agencies")
+}
+
+/// Booker (BA), upserted from the PDF "Booker" field (D13).
+model BookingAgent {
+  id        String   @id @default(uuid()) @db.Uuid
+  agencyId  String   @db.Uuid
+  name      String
+  emails    String[]
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  agency   Agency    @relation(fields: [agencyId], references: [id])
+  castings Casting[]
+
+  @@unique([agencyId, name])
+  @@map("booking_agents")
+}
+
+/// Brand resolved from the note (D10), upserted by normalized name; research cached 90 days (D21).
+model Brand {
+  id              String         @id @default(uuid()) @db.Uuid
+  name            String
+  normalizedName  String         @unique
+  website         String?
+  instagramHandle String?
+  /// Research result: summary fields, followers { value, source, asOf }, photos (D3, D14, D18).
+  research        Json?
+  researchStatus  ResearchStatus @default(pending)
+  researchedAt    DateTime?      @db.Timestamptz
+  createdAt       DateTime       @default(now()) @db.Timestamptz
+  updatedAt       DateTime       @updatedAt @db.Timestamptz
+
+  castings Casting[]
+
+  @@map("brands")
+}
+
+/// Raw email + PDF kept for debugging and re-running extraction (D7).
+model SourceEmail {
+  id             String   @id @default(uuid()) @db.Uuid
+  modelId        String   @db.Uuid
+  gmailMessageId String
+  fromAddress    String
+  subject        String
+  body           String
+  pdfFilename    String?
+  pdf            Bytes?
+  receivedAt     DateTime @db.Timestamptz
+  createdAt      DateTime @default(now()) @db.Timestamptz
+
+  model    FashionModel         @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  castings CastingSourceEmail[]
+
+  // Gmail message ids are unique per mailbox, not globally (N1).
+  @@unique([modelId, gmailMessageId])
+  @@map("source_emails")
+}
+
+/// One PDF = one casting (D7, D8, D19).
+model Casting {
+  id                String         @id @default(uuid()) @db.Uuid
+  modelId           String         @db.Uuid
+  agencyId          String         @db.Uuid
+  bookingAgentId    String?        @db.Uuid
+  brandId           String?        @db.Uuid
+  kind              CastingKind
+  jobType           String?
+  dateFrom          DateTime       @db.Date
+  dateTo            DateTime       @db.Date
+  place             String
+  client            String
+  contact           String?
+  askFor            String?
+  noteRaw           String?
+  /// LLM-interpreted note: other info, translation (D7, D25).
+  notes             Json           @default("{}")
+  brandConfidence   Float?
+  /// PDF "BUILD INFORMATION" date; newer = edited booking (D11).
+  pdfBuiltAt        DateTime?      @db.Timestamptz
+  status            CastingStatus  @default(active)
+  researchStatus    ResearchStatus @default(pending)
+  /// Casting card message, so research and change alerts reply to it (D17).
+  telegramMessageId BigInt?
+  createdAt         DateTime       @default(now()) @db.Timestamptz
+  updatedAt         DateTime       @updatedAt @db.Timestamptz
+
+  model        FashionModel         @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  agency       Agency               @relation(fields: [agencyId], references: [id])
+  bookingAgent BookingAgent?        @relation(fields: [bookingAgentId], references: [id])
+  brand        Brand?               @relation(fields: [brandId], references: [id])
+  slots        CastingSlot[]
+  sourceEmails CastingSourceEmail[]
+
+  // D11 matching: model + booker + client + date.
+  @@index([modelId, bookingAgentId, client, dateFrom])
+  @@map("castings")
+}
+
+/// Alternative, equally valid time windows (D19).
+model CastingSlot {
+  castingId String   @db.Uuid
+  slotNo    Int
+  startsAt  DateTime @db.Timestamptz
+  endsAt    DateTime @db.Timestamptz
+
+  casting Casting @relation(fields: [castingId], references: [id], onDelete: Cascade)
+
+  @@id([castingId, slotNo])
+  @@index([startsAt])
+  @@map("casting_slots")
+}
+
+/// Which emails created or touched a casting (D11).
+model CastingSourceEmail {
+  castingId     String             @db.Uuid
+  sourceEmailId String             @db.Uuid
+  effect        CastingEmailEffect
+  createdAt     DateTime           @default(now()) @db.Timestamptz
+
+  casting     Casting     @relation(fields: [castingId], references: [id], onDelete: Cascade)
+  sourceEmail SourceEmail @relation(fields: [sourceEmailId], references: [id], onDelete: Cascade)
+
+  @@id([castingId, sourceEmailId])
+  @@map("casting_source_emails")
+}

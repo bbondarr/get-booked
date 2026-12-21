@@ -1,0 +1,90 @@
+# Local stack (D15, D16).
+#   npm run infra:up              → Postgres + RabbitMQ only; run the app with `npm run dev:*`
+#   docker compose --profile app up --build   → everything in containers, same image for every process
+name: casting-assistant
+
+x-app: &app
+  build: .
+  image: casting-assistant:dev
+  env_file: .env
+  environment:
+    # Overrides .env: JSON logs, no dev-only packages (pino-pretty) in the image.
+    NODE_ENV: production
+    DATABASE_URL: postgresql://${POSTGRES_USER:-casting}:${POSTGRES_PASSWORD:-casting}@postgres:5432/${POSTGRES_DB:-casting}
+    RABBITMQ_URL: amqp://${RABBITMQ_USER:-casting}:${RABBITMQ_PASSWORD:-casting}@rabbitmq:5672
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+  restart: unless-stopped
+  profiles: [app]
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-casting}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-casting}
+      POSTGRES_DB: ${POSTGRES_DB:-casting}
+    ports: ["5432:5432"]
+    volumes: [postgres-data:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-casting}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-casting}
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # management UI: http://localhost:15672
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  # Runs `prisma migrate deploy` once; on k8s this becomes a Job (D23).
+  migrate:
+    <<: *app
+    command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ["node", "dist/bin/api.js"]
+    ports: ["3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Singletons: exactly one replica each (D15).
+  poller:
+    <<: *app
+    command: ["node", "dist/bin/poller.js"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+
+  bot:
+    <<: *app
+    command: ["node", "dist/bin/bot.js"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Scalable: `docker compose --profile app up --scale worker=3`
+  worker:
+    <<: *app
+    command: ["node", "dist/bin/worker.js"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
