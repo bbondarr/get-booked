@@ -6,6 +6,7 @@ export function localToInstant(date: string, time: string, timezone: string): Da
     const zoned = Temporal.PlainDateTime.from(`${date}T${time}`).toZonedDateTime(timezone, {
         disambiguation: "compatible",
     });
+
     return new Date(zoned.epochMilliseconds);
 }
 
@@ -17,6 +18,7 @@ export function calendarDate(date: string): Date {
 export function isValidTimezone(timezone: string): boolean {
     try {
         Temporal.Now.zonedDateTimeISO(timezone);
+
         return true;
     } catch {
         return false;

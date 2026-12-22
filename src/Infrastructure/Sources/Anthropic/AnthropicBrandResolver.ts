@@ -44,12 +44,15 @@ export class AnthropicBrandResolver implements BrandResolverInterface {
         if (response.stop_reason === "refusal") {
             throw new Error(`Brand resolver refused (${response.stop_details?.category ?? "no category"})`);
         }
+
         const parsed = response.parsed_output;
+
         if (!parsed) {
             throw new Error(
                 `Brand resolver returned no parseable output (stop_reason ${response.stop_reason ?? "null"})`
             );
         }
+
         return { brandName: parsed.brand_name.trim() };
     }
 }

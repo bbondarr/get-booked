@@ -47,6 +47,7 @@ function setUp(reply: () => MockReply = () => ({ body: brandMessage("Rosso Prezi
         anthropic: () => client,
         close: () => Promise.resolve(),
     });
+
     return { useCase, requests };
 }
 

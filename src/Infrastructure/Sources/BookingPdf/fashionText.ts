@@ -22,13 +22,17 @@ export function toLines(text: string): string[] {
 /** `21/12/2026` → `2026-12-21`; null when unreadable or not a real date (`31/02/2026`). */
 export function toIsoDate(value: string | undefined): string | null {
     const match = DATE.exec(value ?? "");
+
     if (!match) {
         return null;
     }
+
     const [, day, month, year] = match;
     const iso = `${year}-${month}-${day}`;
+
     try {
         Temporal.PlainDate.from(iso);
+
         return iso;
     } catch {
         return null;
@@ -38,10 +42,13 @@ export function toIsoDate(value: string | undefined): string | null {
 /** `9:05` / `09.05` → `09:05` */
 export function toIsoTime(value: string | undefined): string | null {
     const match = TIME.exec(value ?? "");
+
     if (!match) {
         return null;
     }
+
     const [, hours = "", minutes = ""] = match;
+
     return `${hours.padStart(2, "0")}:${minutes}`;
 }
 
@@ -54,13 +61,16 @@ export function failer(format: string): (reason: string) => never {
 /** Drops the agency letterhead block (FASHION + address, phone, fax, `dd/mm/yyyy Pag. N`) wherever it appears. */
 export function withoutLetterhead(lines: readonly string[]): string[] {
     const out: string[] = [];
+
     for (let i = 0; i < lines.length; i++) {
         if (lines[i] === "FASHION") {
             const pageLine = lines.slice(i + 1, i + 5).findIndex((line) => /Pag\.\s*\d+$/.test(line));
             i += pageLine < 0 ? 0 : pageLine + 1;
             continue;
         }
+
         out.push(lines[i] ?? "");
     }
+
     return out;
 }

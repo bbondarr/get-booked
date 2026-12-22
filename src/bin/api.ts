@@ -1,10 +1,17 @@
 import { createHttpApp } from "../Infrastructure/Entrypoints/Http/createHttpApp.js";
+import { testResearchRoute } from "../Infrastructure/Entrypoints/Http/testResearchRoute.js";
 import { runProcess } from "../Infrastructure/IoC/adapters/runProcess.js";
+import { createResearchPdf } from "../Infrastructure/IoC/useCases.js";
 
 // Process `api` (D16): HTTP endpoints. Scalable.
 
 runProcess("api", async (container) => {
     const app = createHttpApp({ database: container.database() });
+
+    if (container.config.NODE_ENV === "development") {
+        app.use(testResearchRoute(createResearchPdf(container)));
+    }
+
     const port = container.config.API_PORT;
 
     const server = await new Promise<ReturnType<typeof app.listen>>((resolve, reject) => {

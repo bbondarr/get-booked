@@ -21,6 +21,7 @@ const ConfigSchema = z.object({
     GMAIL_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(30).default(180),
 
     ANTHROPIC_API_KEY: optional,
+    APIFY_TOKEN: optional,
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
     GOOGLE_REDIRECT_URI: optional,
@@ -33,8 +34,10 @@ export type Config = z.infer<typeof ConfigSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const result = ConfigSchema.safeParse(env);
+
     if (!result.success) {
         throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);
     }
+
     return result.data;
 }

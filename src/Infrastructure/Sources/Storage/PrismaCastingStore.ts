@@ -11,6 +11,7 @@ import type {
 import { calendarDate } from "../../../CleanCode/Shared/Domain/localTime.js";
 import type { Database } from "./createPrismaClient.js";
 import type { Prisma } from "./generated/prisma/client.js";
+import { isUuid } from "./isUuid.js";
 import { toAgency, toFashionModel } from "./mappers/castingMappers.js";
 
 type Tx = Prisma.TransactionClient;
@@ -22,12 +23,15 @@ export class PrismaCastingStore implements CastingStoreInterface {
         if (!isUuid(modelId)) {
             return null;
         }
+
         const row = await this.db.fashionModel.findUnique({ where: { id: modelId } });
+
         return row ? toFashionModel(row) : null;
     }
 
     async findAgencyByEmailDomain(domain: string): Promise<Agency | null> {
         const row = await this.db.agency.findUnique({ where: { emailDomain: domain } });
+
         return row ? toAgency(row) : null;
     }
 
@@ -36,6 +40,7 @@ export class PrismaCastingStore implements CastingStoreInterface {
             where: { modelId_gmailMessageId: { modelId, gmailMessageId: messageId } },
             select: { id: true },
         });
+
         return row !== null;
     }
 
@@ -52,6 +57,7 @@ export class PrismaCastingStore implements CastingStoreInterface {
             orderBy: { createdAt: "asc" },
             select: { id: true },
         });
+
         return row?.id ?? null;
     }
 
@@ -72,9 +78,11 @@ export class PrismaCastingStore implements CastingStoreInterface {
             });
 
             const ids: string[] = [];
+
             for (const casting of castings) {
                 ids.push(await createCasting(tx, casting, source.id));
             }
+
             return ids;
         });
     }
@@ -122,9 +130,6 @@ async function createCasting(tx: Tx, casting: NewCasting, sourceEmailId: string)
         },
         select: { id: true },
     });
-    return created.id;
-}
 
-function isUuid(value: string): boolean {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+    return created.id;
 }

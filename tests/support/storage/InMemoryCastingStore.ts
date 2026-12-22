@@ -44,6 +44,7 @@ export class InMemoryCastingStore implements CastingStoreInterface {
                 return Promise.resolve(id);
             }
         }
+
         return Promise.resolve(null);
     }
 
@@ -51,16 +52,20 @@ export class InMemoryCastingStore implements CastingStoreInterface {
         if (await this.hasSourceEmail(email.modelId, email.messageId)) {
             throw new Error(`Email ${email.messageId} is already stored`);
         }
+
         // Validate before changing anything: all or nothing, like the real transaction.
         for (const { agencyId } of castings) {
             if (!this.agencies.some((agency) => agency.id === agencyId)) {
                 throw new Error(`Agency ${agencyId} does not exist`);
             }
         }
+
         this.emails.push(email);
+
         return castings.map((casting) => {
             const id = randomUUID();
             this.castings.set(id, casting);
+
             return id;
         });
     }

@@ -36,11 +36,13 @@ export async function seedReferenceData(db: Database, input: SeedInput): Promise
         orderBy: { createdAt: "asc" },
         select: { id: true },
     });
+
     if (existing) {
         await db.fashionModel.update({
             where: { id: existing.id },
             data: { timezone: input.timezone, language: input.language },
         });
+
         return { agencyId: agency.id, modelId: existing.id, modelCreated: false };
     }
 
@@ -48,5 +50,6 @@ export async function seedReferenceData(db: Database, input: SeedInput): Promise
         data: { name: input.modelName, timezone: input.timezone, language: input.language },
         select: { id: true },
     });
+
     return { agencyId: agency.id, modelId: model.id, modelCreated: true };
 }

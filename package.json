@@ -33,6 +33,7 @@
     "infra:down": "docker compose down",
     "seed": "tsx src/bin/seed.ts",
     "ingest": "tsx src/bin/ingest.ts",
+    "research": "tsx src/bin/research.ts",
     "format": "prettier --write \"**/*.{ts,js}\"",
     "format:check": "prettier --check \"**/*.{ts,js}\""
   },
@@ -41,16 +42,19 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "arnavmq": "^0.18.1",
+    "cheerio": "^1.2.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "pdf-parse": "^2.4.5",
     "pino": "^10.4.0",
     "prisma": "^7.10.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@jest/globals": "^30.5.2",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "@testcontainers/postgresql": "^12.2.3",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",

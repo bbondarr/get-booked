@@ -33,6 +33,7 @@ export function parseFashionDayPlanText(text: string): CastingDraft[] {
 
     // Split into entries: each starts at a REQUEST/CASTING line.
     const entries: string[][] = [];
+
     for (const line of lines.slice(1)) {
         if (ENTRY.test(line)) {
             entries.push([line]);
@@ -42,6 +43,7 @@ export function parseFashionDayPlanText(text: string): CastingDraft[] {
             fail(`unexpected line before the first casting: "${line}"`);
         }
     }
+
     if (entries.length === 0) {
         fail("no castings listed");
     }
@@ -55,15 +57,18 @@ function parseEntry(entry: readonly string[], modelNameOnPdf: string, fail: (rea
     const [title = "", ...rest] = entry;
     const match = ENTRY.exec(title) ?? fail("unreadable title line");
     const [, titleWord = "", fromRaw, toRaw, tail = ""] = match;
+
     if (!TITLE_WORD.test(titleWord)) {
         fail(`unknown title "${titleWord}"`);
     }
 
     // tail: "<slots> - for <client> - ask <name>"; "ask" may be empty or missing.
     const forAt = tail.search(/(?:^|\s)-?\s*for\s/);
+
     if (forAt < 0) {
         fail('no "for <client>"');
     }
+
     const slotsPart = tail.slice(0, forAt);
     const afterFor = tail.slice(forAt).replace(/^\s*-?\s*for\s+/, "");
     const [clientRaw = "", askRaw] = afterFor.split(/\s+-\s+ask(?:\s+|$)/);
@@ -71,8 +76,10 @@ function parseEntry(entry: readonly string[], modelNameOnPdf: string, fail: (rea
 
     const slots: DraftSlot[] = [...slotsPart.matchAll(SLOT)].flatMap(([, start, end]) => {
         const s = toIsoTime(start);
+
         return s ? [{ start: s, end: toIsoTime(end) ?? s }] : [];
     });
+
     if (slots.length === 0) {
         fail("no time slot");
     }
@@ -102,16 +109,19 @@ function readPlaceAndNote(lines: readonly string[]): { address: string; note: st
     const place: string[] = [];
     const note: string[] = [];
     let current: "place" | "note" | null = null;
+
     for (const line of lines) {
         if (line.startsWith("Place:")) {
             current = "place";
             const value = line.slice("Place:".length).trim();
+
             if (value) {
                 place.push(value);
             }
         } else if (line.startsWith("Note:")) {
             current = "note";
             const value = line.slice("Note:".length).trim();
+
             if (value) {
                 note.push(value);
             }
@@ -121,5 +131,6 @@ function readPlaceAndNote(lines: readonly string[]): { address: string; note: st
             note.push(line);
         }
     }
+
     return { address: place.join(", "), note: note.length > 0 ? note.join("\n") : null };
 }

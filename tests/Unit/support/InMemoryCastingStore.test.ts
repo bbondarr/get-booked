@@ -21,5 +21,6 @@ const agency = (n: number): Agency => ({
 castingStoreContract(() => {
     const models = [model(1), model(2)] as const;
     const agencies = [agency(1), agency(2)] as const;
+
     return Promise.resolve({ store: new InMemoryCastingStore(models, agencies), models, agencies });
 });

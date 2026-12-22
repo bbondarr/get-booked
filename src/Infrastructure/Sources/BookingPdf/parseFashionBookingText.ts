@@ -42,6 +42,7 @@ export function parseFashionBookingText(text: string): CastingDraft {
     }
 
     const titleIndex = lines.findIndex((line) => TITLE_WORD.test(line));
+
     if (titleIndex < 0) {
         fail(`no REQUEST / CASTING title line (line 5 is "${lines[4] ?? ""}")`);
     }
@@ -58,28 +59,34 @@ export function parseFashionBookingText(text: string): CastingDraft {
     const dateTo =
         toIsoDate(dateToRaw) ?? (/^\d/.test(dateToRaw ?? "") ? fail(`bad To date "${dateToRaw ?? ""}"`) : dateFrom);
     const slots = toSlots(startTimes, endTimes);
+
     if (slots.length === 0) {
         fail("no time slot");
     }
 
     const buildIndex = lines.findIndex((line) => line.startsWith("BUILD INFORMATION"));
+
     if (buildIndex < 0) {
         fail("no BUILD INFORMATION footer");
     }
+
     const build = BUILD_LINE.exec(lines[buildIndex] ?? "") ?? fail("unreadable BUILD INFORMATION footer");
     const [, buildDate, buildTime, booker = ""] = build;
 
     const placeIndex = lines.indexOf("Place");
     const clientIndex = lines.findIndex((line) => labelOf(line) === "CLIENT");
+
     if (placeIndex < 0 || clientIndex < placeIndex) {
         fail("no Place block before CLIENT");
     }
+
     const address = lines.slice(placeIndex + 1, clientIndex).join(", ") || fail("empty Place");
 
     const fields = readLabelled(lines.slice(clientIndex, buildIndex));
     const client = fields.get("CLIENT") ?? fail("empty CLIENT");
 
     const builtAtDate = toIsoDate(buildDate);
+
     return {
         format: "booking",
         modelNameOnPdf: modelNameOnPdf.trim(),
@@ -109,12 +116,15 @@ function toSlots(starts: readonly string[], ends: readonly string[]): DraftSlot[
     const slots: DraftSlot[] = [];
     starts.forEach((startRaw, index) => {
         const start = toIsoTime(startRaw);
+
         if (!start) {
             return;
         }
+
         const end = toIsoTime(ends[index]) ?? start;
         slots.push({ start, end });
     });
+
     return slots;
 }
 
@@ -125,6 +135,7 @@ function labelOf(line: string): Label | null {
             return label;
         }
     }
+
     return null;
 }
 
@@ -132,11 +143,14 @@ function labelOf(line: string): Label | null {
 function readLabelled(lines: readonly string[]): Map<Label, string> {
     const values = new Map<Label, string>();
     let current: Label | null = null;
+
     for (const line of lines) {
         const label = labelOf(line);
+
         if (label) {
             current = label;
             const value = line.slice(label.length).trim();
+
             if (value) {
                 values.set(label, value);
             }
@@ -145,5 +159,6 @@ function readLabelled(lines: readonly string[]): Map<Label, string> {
             values.set(current, previous ? `${previous}\n${line}` : line);
         }
     }
+
     return values;
 }

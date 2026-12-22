@@ -23,6 +23,7 @@ async function createOwners() {
         toAgency(await db.agency.create({ data: { name: "A1", emailDomain: "a1.example", template: "fashion" } })),
         toAgency(await db.agency.create({ data: { name: "A2", emailDomain: "a2.example", template: "fashion" } })),
     ] as const;
+
     return { store: new PrismaCastingStore(db), models, agencies };
 }
 

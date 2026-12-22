@@ -33,34 +33,39 @@ export class ProcessCastingEmailUseCase {
         private readonly brandResolver: BrandResolverInterface,
         private readonly store: CastingStoreInterface,
         private readonly logger: LoggerInterface
-    ) {}
+    ) { }
 
     async execute(email: IncomingCastingEmail): Promise<readonly CastingOutcome[]> {
         const logger = this.logger.withContext({ modelId: email.modelId, messageId: email.messageId });
 
         const model = await this.store.findModel(email.modelId);
+
         if (!model) {
             throw new ModelNotFoundException(email.modelId);
         }
 
         const domain = emailDomain(email.fromAddress);
         const agency = await this.store.findAgencyByEmailDomain(domain);
+
         if (!agency) {
             throw new UnknownAgencyException(domain);
         }
 
         if (await this.store.hasSourceEmail(model.id, email.messageId)) {
             logger.info("Email already processed");
+
             return [];
         }
 
         const document = await this.parser.parse(email.pdf.bytes);
+
         if (document.template !== agency.template) {
             throw new UnrecognisedBookingDocumentException(
                 `parsed as "${document.template}" but agency ${agency.name} uses "${agency.template}"`,
                 document.template
             );
         }
+
         logger.debug("PDF parsed", { castings: document.castings.length, format: document.castings[0]?.format });
 
         const newCastings: NewCasting[] = [];
@@ -68,11 +73,13 @@ export class ProcessCastingEmailUseCase {
         const outcomes: ((newIds: readonly string[]) => CastingOutcome)[] = [];
         /** Match key → index in `newCastings`, so a casting listed twice in this PDF is stored once (D29). */
         const newByKey = new Map<string, number>();
+
         for (const draft of document.castings) {
-            const slots = toSlots(draft, model.timezone);
+            const slots = this.toSlots(draft, model.timezone);
             const firstSlot = slots[0];
             const keyInPdf = matchKeyInPdf(draft, firstSlot);
             const repeated = newByKey.get(keyInPdf);
+
             if (repeated !== undefined) {
                 outcomes.push((newIds) => ({ effect: "duplicate", castingId: newIds[repeated] ?? "" }));
                 continue;
@@ -80,13 +87,14 @@ export class ProcessCastingEmailUseCase {
 
             const existingId = firstSlot
                 ? await this.store.findMatchingCasting({
-                      modelId: model.id,
-                      agencyId: agency.id,
-                      client: draft.client,
-                      dateFrom: draft.dateFrom,
-                      firstSlotStartsAt: firstSlot.startsAt,
-                  })
+                    modelId: model.id,
+                    agencyId: agency.id,
+                    client: draft.client,
+                    dateFrom: draft.dateFrom,
+                    firstSlotStartsAt: firstSlot.startsAt,
+                })
                 : null;
+
             if (existingId) {
                 outcomes.push(() => ({ effect: "duplicate", castingId: existingId }));
                 continue;
@@ -111,6 +119,7 @@ export class ProcessCastingEmailUseCase {
             created: castings.filter((c) => c.effect === "created").length,
             duplicates: castings.filter((c) => c.effect === "duplicate").length,
         });
+
         return castings;
     }
 
@@ -140,6 +149,14 @@ export class ProcessCastingEmailUseCase {
             slots,
         };
     }
+
+    private toSlots(draft: CastingDraft, timezone: string): CastingSlot[] {
+        return draft.slots.map((slot, index) => ({
+            slotNo: index + 1,
+            startsAt: localToInstant(draft.dateFrom, slot.start, timezone),
+            endsAt: localToInstant(draft.dateFrom, slot.end, timezone),
+        }));
+    }
 }
 
 /** CastingMatchKey within one PDF; model and agency are the same for all its castings. */
@@ -149,18 +166,12 @@ function matchKeyInPdf(draft: CastingDraft, firstSlot: CastingSlot | undefined):
 
 function emailDomain(address: string): string {
     const match = /@([^@>\s]+)>?\s*$/.exec(address.trim());
+
     return (match?.[1] ?? "").toLowerCase();
 }
 
 function splitLocal(local: string): [string, string] {
     const [date = "", time = ""] = local.split("T");
-    return [date, time];
-}
 
-function toSlots(draft: CastingDraft, timezone: string): CastingSlot[] {
-    return draft.slots.map((slot, index) => ({
-        slotNo: index + 1,
-        startsAt: localToInstant(draft.dateFrom, slot.start, timezone),
-        endsAt: localToInstant(draft.dateFrom, slot.end, timezone),
-    }));
+    return [date, time];
 }

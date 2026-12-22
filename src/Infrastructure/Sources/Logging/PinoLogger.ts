@@ -13,6 +13,7 @@ export class PinoLogger implements LoggerInterface {
             serializers: { error: pino.stdSerializers.err },
             ...(options.pretty ? { transport: { target: "pino-pretty", options: { colorize: true } } } : {}),
         });
+
         return new PinoLogger(logger);
     }
 

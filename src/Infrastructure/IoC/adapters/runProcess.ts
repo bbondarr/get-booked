@@ -16,8 +16,10 @@ export function runProcess(processName: ProcessName, start: Start): void {
         if (stopping) {
             return;
         }
+
         stopping = true;
         logger.info("Shutting down", { signal });
+
         try {
             await stop?.();
             await container.close();

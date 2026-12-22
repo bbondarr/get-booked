@@ -27,6 +27,7 @@ export function bookingLines(input: BookingLinesInput = {}): string[] {
     const times = input.times ?? [["14:00", "14:30"]];
     const from = input.from ?? "21/12/2026";
     const [firstNote = "", ...moreNote] = input.note ?? ["request rossoprezioso"];
+
     return [
         ...LETTERHEAD,
         `${input.title ?? "REQUEST"} Agenzie e Modelle/i ${input.booker ?? "tina"}`,

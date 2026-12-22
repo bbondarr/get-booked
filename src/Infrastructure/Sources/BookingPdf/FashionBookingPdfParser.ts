@@ -18,12 +18,15 @@ export class FashionBookingPdfParser implements BookingDocumentParserInterface {
         if (isFashionDayPlan(lines)) {
             return { template: FASHION_TEMPLATE, castings: parseFashionDayPlanText(text) };
         }
+
         if (isFashionBooking(lines)) {
             if (pages !== 1) {
                 throw unrecognised(`booking PDF: expected 1 page, got ${pages}`);
             }
+
             return { template: FASHION_TEMPLATE, castings: [parseFashionBookingText(text)] };
         }
+
         throw unrecognised(`neither a booking PDF nor a day plan (first line "${lines[0] ?? ""}")`);
     }
 }
@@ -31,8 +34,10 @@ export class FashionBookingPdfParser implements BookingDocumentParserInterface {
 export async function extractText(pdf: Uint8Array): Promise<{ text: string; pages: number }> {
     // pdf.js takes ownership of the buffer it is given, so pass a copy.
     const parser = new PDFParse({ data: new Uint8Array(pdf) });
+
     try {
         const result = await parser.getText();
+
         return { text: result.text, pages: result.total };
     } catch (error) {
         throw unrecognised(`unreadable PDF: ${error instanceof Error ? error.message : String(error)}`);
