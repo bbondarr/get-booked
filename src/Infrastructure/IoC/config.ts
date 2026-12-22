@@ -1,5 +1,5 @@
-import 'dotenv/config';
-import { z } from 'zod';
+import "dotenv/config";
+import { z } from "zod";
 
 // The only place that reads the environment (ts-usecase-009, D15).
 // Integration settings are optional until each integration is connected.
@@ -7,12 +7,12 @@ import { z } from 'zod';
 const optional = z
     .string()
     .trim()
-    .transform((value) => (value === '' ? undefined : value))
+    .transform((value) => (value === "" ? undefined : value))
     .optional();
 
 const ConfigSchema = z.object({
-    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-    LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+    NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+    LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
     API_PORT: z.coerce.number().int().positive().default(3000),
 
     DATABASE_URL: z.url(),

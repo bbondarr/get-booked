@@ -10,11 +10,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum CastingKind {
-  request
-  go_see
-}
-
 enum CastingStatus {
   active
   cancelled
@@ -26,13 +21,6 @@ enum ResearchStatus {
   done
   failed
   skipped
-}
-
-/// What an incoming email did to a casting (D11).
-enum CastingEmailEffect {
-  created
-  duplicate
-  change_detected
 }
 
 /// A model (person) using the service. Everything is keyed by model id (N1, D5).
@@ -99,7 +87,8 @@ model BookingAgent {
   @@map("booking_agents")
 }
 
-/// Brand resolved from the note (D10), upserted by normalized name; research cached 90 days (D21).
+/// Who the casting is for: a brand or a casting agency, treated as one entity (D10, D30).
+/// Upserted by normalized name; research cached 90 days (D21).
 model Brand {
   id              String         @id @default(uuid()) @db.Uuid
   name            String
@@ -132,32 +121,33 @@ model SourceEmail {
   createdAt      DateTime @default(now()) @db.Timestamptz
 
   model    FashionModel         @relation(fields: [modelId], references: [id], onDelete: Cascade)
-  castings CastingSourceEmail[]
+  castings Casting[]
 
   // Gmail message ids are unique per mailbox, not globally (N1).
   @@unique([modelId, gmailMessageId])
   @@map("source_emails")
 }
 
-/// One PDF = one casting (D7, D8, D19).
+/// One casting from a booking PDF or a day-plan row (D7, D19, D29, D30).
 model Casting {
   id                String         @id @default(uuid()) @db.Uuid
   modelId           String         @db.Uuid
   agencyId          String         @db.Uuid
+  /// null for day plans, which name no booker (D29).
   bookingAgentId    String?        @db.Uuid
-  brandId           String?        @db.Uuid
-  kind              CastingKind
-  jobType           String?
+  /// Brand or casting agency the casting is for: from the note, else the CLIENT (D30).
+  brandId           String         @db.Uuid
+  /// The email whose PDF created this casting (D33). Later emails with the same casting are not linked.
+  sourceEmailId     String         @db.Uuid
   dateFrom          DateTime       @db.Date
   dateTo            DateTime       @db.Date
-  place             String
+  address           String
+  /// CLIENT exactly as on the PDF; used for matching (D29).
   client            String
   contact           String?
   askFor            String?
-  noteRaw           String?
-  /// LLM-interpreted note: other info, translation (D7, D25).
-  notes             Json           @default("{}")
-  brandConfidence   Float?
+  /// "Note for Model" exactly as on the PDF, plain text (D30).
+  note              String?
   /// PDF "BUILD INFORMATION" date; newer = edited booking (D11).
   pdfBuiltAt        DateTime?      @db.Timestamptz
   status            CastingStatus  @default(active)
@@ -170,12 +160,14 @@ model Casting {
   model        FashionModel         @relation(fields: [modelId], references: [id], onDelete: Cascade)
   agency       Agency               @relation(fields: [agencyId], references: [id])
   bookingAgent BookingAgent?        @relation(fields: [bookingAgentId], references: [id])
-  brand        Brand?               @relation(fields: [brandId], references: [id])
+  brand        Brand                @relation(fields: [brandId], references: [id])
+  // NoAction, not Restrict: deleting a model cascades to both tables in one statement.
+  sourceEmail  SourceEmail          @relation(fields: [sourceEmailId], references: [id], onDelete: NoAction)
   slots        CastingSlot[]
-  sourceEmails CastingSourceEmail[]
 
-  // D11 matching: model + booker + client + date.
-  @@index([modelId, bookingAgentId, client, dateFrom])
+  // Matching (D29). Client is compared case-insensitively, so it can't use a plain index.
+  @@index([modelId, agencyId, dateFrom])
+  @@index([sourceEmailId])
   @@map("castings")
 }
 
@@ -191,18 +183,4 @@ model CastingSlot {
   @@id([castingId, slotNo])
   @@index([startsAt])
   @@map("casting_slots")
-}
-
-/// Which emails created or touched a casting (D11).
-model CastingSourceEmail {
-  castingId     String             @db.Uuid
-  sourceEmailId String             @db.Uuid
-  effect        CastingEmailEffect
-  createdAt     DateTime           @default(now()) @db.Timestamptz
-
-  casting     Casting     @relation(fields: [castingId], references: [id], onDelete: Cascade)
-  sourceEmail SourceEmail @relation(fields: [sourceEmailId], references: [id], onDelete: Cascade)
-
-  @@id([castingId, sourceEmailId])
-  @@map("casting_source_emails")
 }

@@ -1,0 +1,7 @@
+dist
+node_modules
+coverage
+src/Infrastructure/Sources/Storage/generated
+prisma/migrations
+package-lock.json
+*.md

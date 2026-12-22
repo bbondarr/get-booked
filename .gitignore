@@ -1,5 +1,6 @@
 node_modules/
 dist/
+coverage/
 .env
 .env.*
 !.env.example
@@ -12,4 +13,5 @@ src/Infrastructure/Sources/Storage/generated/
 # Real casting PDFs contain personal data (model names, addresses).
 # Commit only anonymised samples, named *.anon.pdf.
 samples/*.pdf
+samples/expected.json
 !samples/*.anon.pdf

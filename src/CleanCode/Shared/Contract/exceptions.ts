@@ -13,5 +13,5 @@ export abstract class BusinessException extends Error {
 }
 
 export function isBusinessException(error: unknown): error is BusinessException {
-    return error instanceof Error && typeof (error as { exception?: unknown }).exception === 'string';
+    return error instanceof Error && typeof (error as { exception?: unknown }).exception === "string";
 }

@@ -1,16 +1,16 @@
-import { createHttpApp } from '../Infrastructure/Entrypoints/Http/createHttpApp.js';
-import { runProcess } from '../Infrastructure/IoC/adapters/runProcess.js';
+import { createHttpApp } from "../Infrastructure/Entrypoints/Http/createHttpApp.js";
+import { runProcess } from "../Infrastructure/IoC/adapters/runProcess.js";
 
 // Process `api` (D16): HTTP endpoints. Scalable.
 
-runProcess('api', async (container) => {
+runProcess("api", async (container) => {
     const app = createHttpApp({ database: container.database() });
     const port = container.config.API_PORT;
 
     const server = await new Promise<ReturnType<typeof app.listen>>((resolve, reject) => {
         const listening = app.listen(port, (error?: Error) => (error ? reject(error) : resolve(listening)));
     });
-    container.logger.info('HTTP server listening', { port });
+    container.logger.info("HTTP server listening", { port });
 
     return () =>
         new Promise<void>((resolve, reject) => {

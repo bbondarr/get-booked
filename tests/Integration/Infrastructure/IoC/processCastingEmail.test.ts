@@ -1,0 +1,114 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "@jest/globals";
+import type { IncomingCastingEmail } from "../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { createProcessCastingEmail } from "../../../../src/Infrastructure/IoC/useCases.js";
+import { seedReferenceData } from "../../../../src/Infrastructure/Sources/Storage/seedReferenceData.js";
+import { brandMessage } from "../../../support/anthropic/brandMessage.js";
+import { mockAnthropic, type MockReply } from "../../../support/anthropic/mockAnthropic.js";
+import { incomingEmail } from "../../../support/castingData.js";
+import { createTestDatabase, type TestDatabase } from "../../../support/database/createTestDatabase.js";
+import { SilentLogger } from "../../../support/logging/SilentLogger.js";
+import { buildPdf } from "../../../support/pdf/buildPdf.js";
+import { bookingLines, dayPlanLines } from "../../../support/pdf/fashionLines.js";
+
+// The use case as the composition root wires it: real PDF parser, Postgres and Anthropic SDK; only Claude's HTTP is mocked.
+
+let database: TestDatabase;
+let modelId: string;
+
+beforeAll(async () => {
+    database = await createTestDatabase();
+});
+beforeEach(async () => {
+    await database.clear();
+    ({ modelId } = await seedReferenceData(database.db, {
+        modelName: "Test Model",
+        timezone: "Europe/Rome",
+        language: "en",
+    }));
+});
+afterAll(() => database.close());
+
+function setUp(reply: () => MockReply = () => ({ body: brandMessage("Rosso Prezioso") })) {
+    const { client, requests } = mockAnthropic(reply);
+    const useCase = createProcessCastingEmail({
+        config: {
+            NODE_ENV: "test",
+            LOG_LEVEL: "fatal",
+            API_PORT: 3000,
+            DATABASE_URL: database.url,
+            RABBITMQ_URL: "amqp://unused.invalid",
+            GMAIL_POLL_INTERVAL_SECONDS: 180,
+        },
+        logger: new SilentLogger(),
+        database: () => database.db,
+        messageBus: () => {
+            throw new Error("ProcessCastingEmail does not use the message bus");
+        },
+        anthropic: () => client,
+        close: () => Promise.resolve(),
+    });
+    return { useCase, requests };
+}
+
+const email = (lines: string[], messageId = "message-1"): IncomingCastingEmail =>
+    incomingEmail({ modelId, messageId, pdf: { filename: "casting.pdf", bytes: buildPdf([lines]) } });
+
+describe("ProcessCastingEmail with mocked Claude", () => {
+    test("stores the casting from a booking PDF under the brand Claude found", async () => {
+        const { useCase, requests } = setUp();
+
+        await expect(useCase.execute(email(bookingLines()))).resolves.toMatchObject([
+            { effect: "created", brand: "Rosso Prezioso" },
+        ]);
+
+        expect(requests).toHaveLength(1);
+        await expect(
+            database.db.casting.findMany({ include: { brand: true, bookingAgent: true, slots: true } })
+        ).resolves.toMatchObject([
+            {
+                client: "MDP SRL",
+                brand: { name: "Rosso Prezioso" },
+                bookingAgent: { name: "tina" },
+                slots: [{ startsAt: new Date("2026-12-21T13:00:00Z") }],
+            },
+        ]);
+    });
+
+    test("stores every casting of a day plan and asks Claude once per casting", async () => {
+        const { useCase, requests } = setUp();
+        await useCase.execute(email(dayPlanLines()));
+
+        expect(requests).toHaveLength(2);
+        const rows = await database.db.casting.findMany({ include: { slots: true }, orderBy: { client: "asc" } });
+        expect(rows.map((row) => [row.client, row.bookingAgentId, row.slots.length])).toEqual([
+            ["ACME CASTING", null, 1],
+            ["VELA", null, 2],
+        ]);
+    });
+
+    test("a day plan row and a booking PDF for the same casting are one casting", async () => {
+        const { useCase, requests } = setUp();
+        await useCase.execute(email(dayPlanLines()));
+        requests.length = 0;
+
+        const booking = bookingLines({ from: "13/11/2026", times: [["10:30", "12:45"]], client: "Vela" });
+        const result = await useCase.execute(email(booking, "message-2"));
+
+        expect(result).toMatchObject([{ effect: "duplicate" }]);
+        expect(requests).toHaveLength(0);
+        await expect(database.db.casting.count()).resolves.toBe(2);
+    });
+
+    test("stores nothing when Claude fails, and succeeds on retry", async () => {
+        const failing = setUp(() => ({
+            status: 529,
+            body: { type: "error", error: { type: "overloaded_error", message: "Overloaded" } },
+        }));
+        await expect(failing.useCase.execute(email(bookingLines()))).rejects.toThrow("Overloaded");
+        await expect(database.db.sourceEmail.count()).resolves.toBe(0);
+        await expect(database.db.brand.count()).resolves.toBe(0);
+
+        await setUp().useCase.execute(email(bookingLines()));
+        await expect(database.db.casting.count()).resolves.toBe(1);
+    });
+});

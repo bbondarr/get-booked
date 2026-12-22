@@ -18,6 +18,15 @@ npm run db:generate     # generate the Prisma client
 npm run dev:api         # or dev:poller, dev:worker, dev:bot
 ```
 
+Ingest a booking PDF (M1, until the Gmail poller exists):
+
+```bash
+npm run seed -- --model-name "<model name>"          # prints the model id
+npm run ingest -- samples/<file>.pdf --model <model id>
+```
+
+`ingest` asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`), or pass `--skip-llm` to use the CLIENT as written.
+
 - Health: `http://localhost:3000/healthz`, readiness: `http://localhost:3000/readyz`
 - RabbitMQ UI: `http://localhost:15672` (user/password from `.env`)
 
@@ -52,6 +61,21 @@ prisma/                 schema and migrations
 ## Checks
 
 ```bash
-npm run check   # typecheck + lint (includes the CleanCode import ban)
+npm run check   # typecheck + lint (includes the CleanCode import ban and Prettier)
+npm run format  # apply Prettier to .ts/.js
 npm run build
 ```
+
+## Tests
+
+```bash
+npm test                  # everything
+npm run test:unit         # no Docker needed
+npm run test:integration  # Postgres in a throwaway container, Claude mocked
+npm run test:e2e          # seed / ingest / api as real processes, Claude stubbed
+npm run test:coverage     # unit + integration
+npm run test:live         # TEMPORARY: samples/*.pdf through the real Claude API (costs credit)
+```
+
+Integration and e2e tests need Docker running. They start their own Postgres and never use `.env`,
+the dev database or the real Claude API (D32). To filter: `npm run test:unit -- brandName`.

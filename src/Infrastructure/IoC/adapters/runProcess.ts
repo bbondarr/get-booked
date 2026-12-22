@@ -1,4 +1,4 @@
-import { createContainer, type Container, type ProcessName } from '../container.js';
+import { createContainer, type Container, type ProcessName } from "../container.js";
 
 // Shared runtime plumbing for every process (ts-entrypoints-008, D15):
 // build the container, start the adapter, stop cleanly on SIGTERM/SIGINT.
@@ -13,31 +13,33 @@ export function runProcess(processName: ProcessName, start: Start): void {
     let stopping = false;
 
     const shutdown = async (signal: string): Promise<void> => {
-        if (stopping) return;
+        if (stopping) {
+            return;
+        }
         stopping = true;
-        logger.info('Shutting down', { signal });
+        logger.info("Shutting down", { signal });
         try {
             await stop?.();
             await container.close();
-            logger.info('Stopped');
+            logger.info("Stopped");
             process.exitCode = 0;
         } catch (error) {
-            logger.critical('Shutdown failed', { error });
+            logger.critical("Shutdown failed", { error });
             process.exitCode = 1;
         }
     };
 
-    process.once('SIGTERM', () => void shutdown('SIGTERM'));
-    process.once('SIGINT', () => void shutdown('SIGINT'));
+    process.once("SIGTERM", () => void shutdown("SIGTERM"));
+    process.once("SIGINT", () => void shutdown("SIGINT"));
 
     Promise.resolve()
         .then(() => start(container))
         .then((stopFn) => {
             stop = stopFn;
-            logger.info('Started');
+            logger.info("Started");
         })
         .catch(async (error: unknown) => {
-            logger.critical('Failed to start', { error });
+            logger.critical("Failed to start", { error });
             await container.close().catch(() => undefined);
             process.exit(1);
         });

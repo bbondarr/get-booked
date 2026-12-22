@@ -39,7 +39,7 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-casting}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-casting}
     ports:
-      - "5672:5672"   # AMQP
+      - "5672:5672" # AMQP
       - "15672:15672" # management UI: http://localhost:15672
     volumes: [rabbitmq-data:/var/lib/rabbitmq]
     healthcheck:

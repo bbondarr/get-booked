@@ -13,7 +13,7 @@ Build **vertical slices**: each milestone ends with something you can run and se
 5. **Brand research comes after real use starts.** It's the most open-ended part and doesn't block anything else.
 
 ```text
-M0 Scaffold ✅ → M1 PDF → casting → M2 Telegram → M3 Queues → M4 Gmail (real use starts) → M5 Brand research → M6 Hardening → MVP done
+M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram → M3 Queues → M4 Gmail (real use starts) → M5 Brand research → M6 Hardening → MVP done
 ```
 
 ## Working rules
@@ -23,7 +23,7 @@ M0 Scaffold ✅ → M1 PDF → casting → M2 Telegram → M3 Queues → M4 Gmai
 - **Update DECISIONS.md** whenever a decision changes or a new one is made during building.
 - **Architecture:** new code follows D26. Each use case gets its own folder with a contracts file; technology goes in Sources; wiring only in `IoC/`.
 - **Samples:** every odd real PDF goes into `samples/` (git-ignored). Anonymised copies (`*.anon.pdf`) can be committed.
-- **Tests are a known gap.** Each milestone has a manual "done when" check instead. If you change your mind, parser tests in M1 are the cheapest, most useful place to start.
+- **Tests (D32):** each milestone adds unit, integration and e2e tests for what it builds; `npm test` must pass before every commit. The manual "done when" check stays.
 
 ---
 
@@ -41,7 +41,7 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 
 **Needs before starting:**
 - Anthropic Console account, $5 credit, its own workspace with a spend limit, auto-reload off (D4) → `ANTHROPIC_API_KEY`.
-- More samples: **a go-see PDF, one with two time slots, a few with messy notes**.
+- More samples: ✅ 5 PDFs as of 2026-12-21 (REQUEST, CASTING, day plan). Still missing: a single PDF with Time 2 filled.
 
 **Steps:**
 1. **Seed data:** a script that creates your model (name, `Europe/Rome`, `en`) and the agency (`fashionmodel.it`, template id) (D20).
@@ -50,6 +50,8 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 4. **Storage** (D23, D26): Prisma implementations for the use case's contracts. Upsert BA by `(agency, name)` and brand by normalized name; insert casting, slots and source email; mappers keep Prisma types inside Sources.
 5. **`ProcessCastingEmail` use case:** parse → interpret note → upsert → store. Duplicate check on model + booker + client + date (D11); for now, a match is only logged.
 6. **CLI entry** `src/bin/ingest.ts` (ts-entrypoints-009).
+
+**Status (2026-12-21):** built (D28, D29: booking PDFs and day plans; D30: simplified fields, brand = client entity). Verified with `--skip-note` on `Att_GoSee.pdf`: correct rows, no duplicate on re-ingest. **Open:** add `ANTHROPIC_API_KEY` and check the brand resolver (Rosso Prezioso from the note, Liu Jo from CLIENT); go-see handling (TODO).
 
 **Done when:** ingesting each sample PDF gives correct rows (checked in Prisma Studio), the brand for `Att_GoSee.pdf` resolves to Rosso Prezioso, and ingesting the same PDF twice doesn't create a second casting.
 
@@ -139,7 +141,6 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 |---|---|
 | Kubernetes deployment (D15) | Practice goal; needs a stable app first. Docker Desktop's built-in k8s works locally |
 | Google Calendar events | Deferred by you |
-| Tests (plan saved in DECISIONS.md) | Accepted gap; parser tests first if it starts hurting |
 | Plain-email cancellations (classifier) | Accepted gap |
 | Exact Instagram followers via Apify (D14) | Approximate is enough for now |
 | LLM fallback for other PDF templates (D20) | Only one agency so far |

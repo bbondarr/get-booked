@@ -1,4 +1,4 @@
-import arnavmqFactory from 'arnavmq';
+import arnavmqFactory from "arnavmq";
 
 // RabbitMQ client (D1). Queue wire formats will live in Infrastructure/Messaging contracts (D22, D26);
 // CleanCode only sees business-level publisher contracts.
