@@ -1,11 +1,11 @@
 # Local stack (D15, D16).
 #   npm run infra:up              → Postgres + RabbitMQ only; run the app with `npm run dev:*`
 #   docker compose --profile app up --build   → everything in containers, same image for every process
-name: casting-assistant
+name: get-booked
 
 x-app: &app
   build: .
-  image: casting-assistant:dev
+  image: get-booked:dev
   env_file: .env
   environment:
     # Overrides .env: JSON logs, no dev-only packages (pino-pretty) in the image.

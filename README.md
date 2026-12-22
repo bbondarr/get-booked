@@ -1,4 +1,4 @@
-# Casting Assistant
+# Get Booked
 
 Reads casting emails from a model's Gmail, stores each casting in Postgres, researches the brand with Claude and sends the model a Telegram message with a casting card, a brand summary and reference photos.
 

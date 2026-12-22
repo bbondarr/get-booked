@@ -1,4 +1,4 @@
-# Casting Assistant — Requirements & Decision Log
+# Get Booked — Requirements & Decision Log
 
 Living record of the design interview (`/grill-me`). Started 2026-12-21.
 Each decision lists what was chosen, the alternatives considered, and why.

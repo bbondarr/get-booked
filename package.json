@@ -1,5 +1,5 @@
 {
-  "name": "casting-assistant",
+  "name": "get-booked",
   "version": "0.1.0",
   "private": true,
   "description": "Reads casting emails, stores castings, researches brands and notifies models on Telegram",
