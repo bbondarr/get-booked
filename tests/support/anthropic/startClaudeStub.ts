@@ -23,6 +23,7 @@ export async function startClaudeStub(initial: MockReply): Promise<ClaudeStub> {
         });
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+
     return {
         url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
         get requestCount() {

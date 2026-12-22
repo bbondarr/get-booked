@@ -26,10 +26,12 @@ export function mockAnthropic(reply: (request: MessagesRequest) => MockReply): {
             const request = JSON.parse(init?.body as string) as MessagesRequest;
             requests.push(request);
             const { status = 200, body } = reply(request);
+
             return Promise.resolve(
                 new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
             );
         },
     });
+
     return { client, requests };
 }

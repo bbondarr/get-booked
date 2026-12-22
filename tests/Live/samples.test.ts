@@ -40,12 +40,14 @@ describe("sample PDFs with real Claude", () => {
             const parsed = { ...casting, modelNameOnPdf: "(read, hidden)" };
             const title = `\n=== ${file} (casting ${index + 1} of ${castings.length})`;
             report.push(title, `parsed: ${JSON.stringify(parsed, null, 2)}`);
+
             try {
                 const { brandName } = await resolver.resolve({ client: casting.client, note: casting.note });
                 brands.push(brandName);
                 report.push(`Claude's brand: ${brandName}   (expected: ${expected[file]?.[index] ?? "not listed"})`);
             } catch (error) {
                 report.push(`Claude failed: ${error instanceof Error ? error.message : String(error)}`);
+
                 throw error;
             }
         }
@@ -53,6 +55,7 @@ describe("sample PDFs with real Claude", () => {
         // Same comparison the app uses to tell brands apart.
         const normalized = brands.map(normalizeBrandName);
         expect(normalized).not.toContain("");
+
         if (expected[file]) {
             expect(normalized).toEqual(expected[file].map(normalizeBrandName));
         }

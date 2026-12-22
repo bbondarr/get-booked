@@ -16,9 +16,11 @@ const { values } = parseArgs({
 
 runCommand("seed", async (container) => {
     const modelName = values["model-name"]?.trim();
+
     if (!modelName) {
         throw new Error("--model-name is required");
     }
+
     if (!isValidTimezone(values.timezone)) {
         throw new Error(`Unknown timezone "${values.timezone}"`);
     }

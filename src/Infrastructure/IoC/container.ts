@@ -39,22 +39,26 @@ export function createContainer(processName: ProcessName): Container {
         logger,
         database() {
             database ??= createPrismaClient(config.DATABASE_URL);
+
             return database;
         },
         messageBus() {
             messageBus ??= createMessageBus(config.RABBITMQ_URL);
+
             return messageBus;
         },
         anthropic() {
             anthropic ??= config.ANTHROPIC_API_KEY
                 ? new Anthropic({ apiKey: config.ANTHROPIC_API_KEY })
                 : new Anthropic();
+
             return anthropic;
         },
         async close() {
             if (closed) {
                 return;
             }
+
             closed = true;
             // arnavmq.close() drains in-flight handlers before closing (graceful shutdown, D15).
             await messageBus?.close();

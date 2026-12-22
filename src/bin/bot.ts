@@ -8,6 +8,8 @@ runProcess("bot", (container) => {
     if (!container.config.TELEGRAM_BOT_TOKEN) {
         container.logger.warning("TELEGRAM_BOT_TOKEN is not set; bot is idle");
     }
+
     const keepAlive = setInterval(() => undefined, 60_000);
+
     return () => clearInterval(keepAlive);
 });

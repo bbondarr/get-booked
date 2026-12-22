@@ -22,11 +22,13 @@ async function listen(database: Database): Promise<string> {
         const listening = createHttpApp({ database }).listen(0, "127.0.0.1", () => resolve(listening));
     });
     cleanups.push(() => new Promise((resolve) => server.close(resolve)));
+
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
 async function get(url: string): Promise<{ status: number; body: unknown }> {
     const response = await fetch(url);
+
     return { status: response.status, body: await response.json() };
 }
 

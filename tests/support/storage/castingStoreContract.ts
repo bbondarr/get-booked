@@ -39,6 +39,7 @@ export function castingStoreContract(create: () => Promise<CastingStoreHarness>)
         const storeOne = async (): Promise<string> => {
             const email = incomingEmail({ modelId: owner.modelId });
             const [id] = await store.recordEmail(email, [newCasting(owner)]);
+
             return id ?? "";
         };
 
@@ -81,6 +82,7 @@ export function castingStoreContract(create: () => Promise<CastingStoreHarness>)
                 { dateFrom: "2026-12-22" },
                 { firstSlotStartsAt: new Date("2026-12-21T13:15:00Z") },
             ];
+
             for (const change of different) {
                 await expect(store.findMatchingCasting({ ...key, ...change })).resolves.toBeNull();
             }

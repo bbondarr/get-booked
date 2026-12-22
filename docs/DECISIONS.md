@@ -139,6 +139,8 @@ a brand summary and a few reference photos.
 - **Alternatives:** sender allowlist only (misses new bookers), template only without a domain filter (downloads every PDF).
 
 ### D14 — Instagram followers: approximate from search (MVP)
+> **Updated by D35:** Apify is used when `APIFY_TOKEN` is set; search is the fallback.
+
 - **Chosen:** the agent reads the follower count from search results. The `instagram_profile(handle)` tool returns `{ followers, source: "search" | "apify", as_of }`; the Telegram message shows "≈12K (approx.)" when the source is search.
 - The tool's interface is fixed so the implementation can be swapped without touching the agent.
 - **Alternatives:** Apify scraper (→ TODO), leave out, scrape with a logged-in session (against Instagram's terms; ban risk — rejected).
@@ -184,6 +186,8 @@ a brand summary and a few reference photos.
 - **Alternatives:** one combined message after research (delays the important information; needs a timeout), edit the card later (edits don't notify; an album can't be added by editing).
 
 ### D18 — Reference photos: candidates by page type + a vision check
+> **Updated by D35:** the brand's own Instagram posts fill the gaps.
+
 - **Candidates:**
   - Ecomm: product pages — Shopify `/products.json` when available, otherwise `og:image` / `<img>` on 1–2 product pages.
   - Campaign: campaign / lookbook / editorial / collections / journal pages and the homepage hero (found via the site menu or search).
@@ -349,6 +353,47 @@ a brand summary and a few reference photos.
 - **Assumption:** that day plans repeat castings already sent separately. Not seen in the samples (none overlap).
 - **Same migration** (`20261222100000_drop_casting_source_emails`): replaces the stale booker index on `castings` with `(modelId, agencyId, dateFrom)`.
 
+### D34 — M5 implementation choices (2026-12-22)
+- **Started before M2–M4.** The research needs only the database and Claude. The Telegram reply (M2) and the queue consumer (M3) are not built; `npm run research -- "<brand>"` stands in for both.
+- **Two Claude calls instead of one:** Haiku 5.5 searches and writes notes (max 4 searches, 4 fetches of 8K tokens), then a second call without tools turns the notes into JSON. Web search always adds citations, and the docs confirm JSON output together with them only for models after 5.5.
+- **No client tools (changes D3, D14, D18).** `extract_images` and `instagram_profile` are not tools the agent calls. Code reads the brand's site and Haiku only labels the images, so the photo step can run again alone (D21) without paying for research. Followers are a field of the research answer with `source: "search"`; Apify can fill the same field later.
+- **Photos:** Shopify `/products.json` (first, middle and last image per product), else 2 product pages; campaign pages, then the homepage, then collection pages. At least 800 px wide, at most 5 MB (Telegram's limit for photos by URL). Up to 8 candidates per kind (D18 said 6–10 in all; previews are 512 px, so they cost little). The use case takes the first 2 of each kind with a person visible.
+- **`photos: null` vs `[]`:** null = the photo step failed, so it runs again at the next casting; empty = the site has nothing usable. A failed photo step never loses the facts.
+- **Unknown brand** (`BrandNotIdentified`): status `failed`, no cache, so the next casting tries again.
+- **Requests to brand sites** go only to public addresses on default ports, checked again after every redirect, because the addresses come from the web. The address is checked before the request, not pinned to it.
+- **English only for now:** research is cached per brand, not per model, so D25's language parameter needs a decision when a second language appears.
+- **Usage is logged per run** with an estimated cost (Haiku list prices + $0.01 per search).
+- **New dependencies:** `cheerio` (HTML), `sharp` (image size and previews).
+- **Checked against real sites without Claude (2026-12-22):** Liu Jo, Allbirds and PDPaola gave candidates; Marni answers 403 to anything but a browser, so such brands get facts without photos. Sites that add images with JavaScript have the same limit.
+- **Known gap:** two castings for one new brand at the same moment research it twice (a few cents). Decide with the M3 consumer, together with `castings.researchStatus`, which nothing updates yet.
+
+### D35 — Instagram through Apify, agency clients, concrete audience (2026-12-22)
+- **Why:** the first live run left Furla without photos (its site answers 403 to us) and without a follower count (search did not show one). The user called both blockers.
+- **Instagram via Apify** (`apify/instagram-profile-scraper`, about $0.0026 per profile on the free plan, capped at $0.02 per run): one call gives the exact follower count and the latest posts. Optional: without `APIFY_TOKEN`, followers come from search and photos from the site only.
+- **Photos:** the site first. With fewer than 2 + 2 photos, the brand's own posts go through the same size and vision checks. Post addresses expire; the existing check before reuse (D21) then replaces them.
+- **Checked live (2026-12-22):** Furla got its exact followers and 2 campaign photos from posts (no shop shots), a casting agency without site images got 2, about 35 s per brand in all. The image links carried an expiry about 4 days ahead, so photos from posts are usually fetched again at the next casting.
+- **Alternative:** Meta's Business Discovery API is official and also returns followers and media, but needs a Meta app and a professional Instagram account. Not chosen for now.
+- **Casting agencies:** the research says whether the company is a `brand` or a `casting_agency`, and lists up to 6 of the biggest brands an agency has cast for, only when a source names them.
+- **Who it caters to** is concluded from products, prices and descriptions (gender, age, style, price level), because sources rarely state it. For an agency: the kind of clients.
+- **Not campaign photos:** "about" pages, founder portraits, press photos of guests at events.
+- **Links:** the result carries links to the Instagram profile and the official site, built from the stored handle and website, so stored research needs no new run.
+- **Searches:** up to 6 (was 4). `npm run research -- "<brand>" --fresh` ignores stored research.
+
+### D36 — Blank line around `if`, `for`, `try`, `throw`, `return` (2026-12-22)
+- **Rule (user):** a blank line before and after each of these statements, except at the start or end of a block. `for` includes `for…of` and `for…in`; `while` and `switch` are not covered.
+- **Enforced** with `@stylistic/padding-line-between-statements` (new dev dependency; ESLint's built-in copy is deprecated). `npm run lint -- --fix` adds missing lines.
+
+### D37 — Manual test endpoint `POST /test/research` (2026-12-22)
+- **What:** takes a booking PDF or day plan as the body; returns its castings and the research of each brand. It stands in for M3, where the worker will connect the two.
+- **Limits:** exists only with `NODE_ENV=development` and answers only to this machine, because it has no login and new brands cost credit.
+- **Stores** brands and their research, but no casting or email, so the same PDF can be sent again. `?fresh=true` ignores stored research.
+
+### D38 — Parent companies: list their own brands and use their photos (2026-12-22)
+- **Why:** Trucco Tessile got no photos. Its site only has images below 800 px (portraits, vintage ads, small banners); the campaigns are on the sites of its brands Alpina, Boglietti, Julipet and Happy People.
+- **Chosen (user):** the research lists up to 6 brands a company owns and sells under, with their sites. When the company's own site gives fewer than 2 + 2 photos, those sites fill the gaps, spread over the brands; Instagram comes last. Such a photo carries `ownBrand`, so the message can say whose it is.
+- **Not lowered:** the 800 px minimum. It would have let in only small banners with logos.
+- Research stored before this has no `ownBrands` and stays valid; `--fresh` adds them.
+
 ---
 
 ## 5. Sample PDF — field map (`Att_GoSee.pdf`)
@@ -403,7 +448,6 @@ a brand summary and a few reference photos.
 - **TODO — go-see.** All PDFs seen so far are requests in the user's terms (REQUEST and CASTING titles). Handle go-sees once one arrives: its title, its fields, and whether it is a separate `kind`.
 - **More samples:** collect several PDFs (different bookers, notes, two-slot cases) into a `samples/` folder for parser tests.
 - **TODO — Kubernetes deployment** (after the MVP): manifests or Helm for app processes, Postgres, RabbitMQ; secrets; singleton poller/bot; see D15.
-- **TODO — Exact Instagram followers via Apify** (≈ $0.002/profile): implement `instagram_profile` with Apify's official Instagram Profile Scraper; set `source: "apify"`. See D14.
 - **TODO — LLM fallback for unknown PDF templates**, only when a second agency/template appears (D20). Fields extracted this way are marked "unverified" on the card.
 - **Verified 2026-12-21:** Haiku 5.5 supports the web search tool (docs list `claude-haiku-5-5`); `arnavmq` 0.18.1 is maintained (bringg, updated Oct 2026); Prisma 7 uses the query compiler — no query-engine binary at runtime (D23).
 - **Still to verify:** Google's current rules for unverified apps with `gmail.readonly` (D6), when connecting Gmail.

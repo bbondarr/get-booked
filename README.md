@@ -27,6 +27,23 @@ npm run ingest -- samples/<file>.pdf --model <model id>
 
 `ingest` asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`), or pass `--skip-llm` to use the CLIENT as written.
 
+Research a brand (M5, until the worker does it for each new casting):
+
+```bash
+npm run research -- "<brand name>"   # --fresh ignores stored research
+```
+
+It prints facts and up to 4 photos as JSON, stores them, and reuses them for 90 days. A new brand costs API credit; the usage is logged.
+
+Or send a PDF to the API and get its castings and brand research back (development only, from this machine only; takes about 40 s for a new brand):
+
+```bash
+npm run dev:api
+curl -H "Content-Type: application/pdf" --data-binary @samples/<file>.pdf localhost:3000/test/research
+```
+
+It stores the research, but no casting. Add `?fresh=true` to ignore stored research. A day plan researches every brand in it.
+
 - Health: `http://localhost:3000/healthz`, readiness: `http://localhost:3000/readyz`
 - RabbitMQ UI: `http://localhost:15672` (user/password from `.env`)
 

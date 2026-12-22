@@ -13,7 +13,9 @@ runProcess("poller", (container) => {
         if (running) {
             return;
         } // never overlap ticks once the tick becomes async
+
         running = true;
+
         try {
             logger.debug("Poll tick (Gmail not connected yet)");
         } finally {

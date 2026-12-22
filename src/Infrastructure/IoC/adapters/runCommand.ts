@@ -17,6 +17,7 @@ export function runCommand(name: string, command: (container: Container) => Prom
             } else {
                 logger.critical("Command failed", { error });
             }
+
             process.exitCode = 1;
         })
         .finally(() => container.close().catch(() => undefined));

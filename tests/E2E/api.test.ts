@@ -18,6 +18,7 @@ async function freePort(): Promise<number> {
     const { port } = server.address() as AddressInfo;
     server.close();
     await once(server, "close");
+
     return port;
 }
 
@@ -25,11 +26,13 @@ test("the api process starts, answers its probes and stops cleanly on SIGTERM", 
     const port = await freePort();
     const api = spawnBin("api", [], { DATABASE_URL: database.url, API_PORT: String(port) });
     const closed = once(api, "close");
+
     try {
         let log = "";
         await new Promise<void>((resolve, reject) => {
             api.stdout?.on("data", (chunk: Buffer) => {
                 log += chunk.toString();
+
                 if (log.includes('"Started"')) {
                     resolve();
                 }

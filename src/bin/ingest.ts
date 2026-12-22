@@ -23,11 +23,13 @@ const { values, positionals } = parseArgs({
 
 runCommand("ingest", async (container) => {
     const [file] = positionals;
+
     if (!file) {
         throw new Error(
             "Usage: npm run ingest -- <file.pdf> --model <model id> [--from <address>] [--message-id <id>] [--skip-llm]"
         );
     }
+
     if (!values.model) {
         throw new Error("--model is required (npm run seed prints it)");
     }

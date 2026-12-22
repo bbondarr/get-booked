@@ -13,7 +13,7 @@ Build **vertical slices**: each milestone ends with something you can run and se
 5. **Brand research comes after real use starts.** It's the most open-ended part and doesn't block anything else.
 
 ```text
-M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram → M3 Queues → M4 Gmail (real use starts) → M5 Brand research → M6 Hardening → MVP done
+M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram → M3 Queues → M4 Gmail (real use starts) → M5 Brand research 🟡 → M6 Hardening → MVP done
 ```
 
 ## Working rules
@@ -116,6 +116,8 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 5. **Research reply** (D17): summary + `sendMediaGroup`, replying to the casting card; "couldn't research this brand" when it fails.
 6. **Cost check:** log tokens and searches per run, compare with the D4 estimate (~$0.05 on Haiku).
 
+**Status (2026-12-22):** started before M2–M4, on branch `m5-brand-research`; choices in D34 and D35. Built: steps 1, 3, 4 and the usage logging of step 6, runnable with `npm run research -- "<brand>"`. Step 2 is covered by the research call, no separate tool (D34). **Open:** a live run on real brands (answer and photo quality, real cost), the Telegram reply (step 5, needs M2) and starting research from `casting.created` (needs M3).
+
 **Done when:** a new casting gets a useful research reply for 4 of 5 brands you know, a repeat brand replies within seconds from the cache, and the Console shows costs close to the estimate.
 
 ---
@@ -142,7 +144,6 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 | Kubernetes deployment (D15) | Practice goal; needs a stable app first. Docker Desktop's built-in k8s works locally |
 | Google Calendar events | Deferred by you |
 | Plain-email cancellations (classifier) | Accepted gap |
-| Exact Instagram followers via Apify (D14) | Approximate is enough for now |
 | LLM fallback for other PDF templates (D20) | Only one agency so far |
 | Telegram slot picking, `/refresh <brand>` (D19, D21) | Nice to have |
 
@@ -153,4 +154,4 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 | M1 | Anthropic API key, $5 credit, spend limit |
 | M2 | Telegram bot token, admin chat id |
 | M4 | Google Cloud project + OAuth client, token encryption key |
-| After MVP | Apify (optional) |
+| M5 | Apify token (optional; exact followers and Instagram photos, D35) |

@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
-export type BinName = "api" | "ingest" | "seed";
+export type BinName = "api" | "ingest" | "research" | "seed";
 
 /**
  * Starts src/bin/<name>.ts as its own process, like `npm run <name>`.
@@ -14,6 +14,7 @@ export type BinName = "api" | "ingest" | "seed";
  */
 export function spawnBin(name: BinName, args: readonly string[], env: Record<string, string>): ChildProcess {
     const script = fileURLToPath(new URL(`../../../src/bin/${name}.ts`, import.meta.url));
+
     return spawn(process.execPath, ["--import", tsx, script, ...args], {
         cwd: tmpdir(),
         env: { PATH: process.env["PATH"], NODE_ENV: "test", RABBITMQ_URL: "amqp://unused.invalid", ...env },
@@ -40,19 +41,23 @@ export async function runBin(name: BinName, args: readonly string[], env: Record
         child.once("error", reject);
         child.once("close", resolve);
     });
+
     if (stderr) {
         throw new Error(`${name} wrote to stderr:\n${stderr}`);
     }
 
     const output: string[] = [];
     const logs: Record<string, unknown>[] = [];
+
     for (const line of stdout.split("\n").filter((l) => l !== "")) {
         const entry = line.startsWith("{") ? (JSON.parse(line) as Record<string, unknown>) : {};
+
         if ("level" in entry) {
             logs.push(entry);
         } else {
             output.push(line);
         }
     }
+
     return { exitCode, output, logs };
 }

@@ -1,5 +1,6 @@
 // @ts-check
 import js from "@eslint/js";
+import stylistic from "@stylistic/eslint-plugin";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import { importX } from "eslint-plugin-import-x";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
@@ -21,8 +22,12 @@ const technologyPackages = [
     "googleapis",
     "@anthropic-ai/*",
     "pdf-parse",
+    "cheerio",
+    "sharp",
     "dotenv",
 ];
+
+const spacedStatements = ["if", "for", "try", "throw", "return"];
 
 export default config(
     { ignores: ["dist/**", "coverage/**", "node_modules/**", "src/Infrastructure/Sources/Storage/generated/**"] },
@@ -104,5 +109,18 @@ export default config(
 
     // After Prettier's config, which switches `curly` off: no brace-less if/else/for/while bodies,
     // e.g. `if (x) return;` (D31). Safe with Prettier in "all" mode.
-    { rules: { curly: ["error", "all"] } }
+    { rules: { curly: ["error", "all"] } },
+
+    // A blank line before and after every if, for, try, throw and return (D36). Not needed at the start or end of a block.
+    // `npm run lint -- --fix` adds them; Prettier keeps them.
+    {
+        plugins: { "@stylistic": stylistic },
+        rules: {
+            "@stylistic/padding-line-between-statements": [
+                "error",
+                { blankLine: "always", prev: "*", next: spacedStatements },
+                { blankLine: "always", prev: spacedStatements, next: "*" },
+            ],
+        },
+    }
 );
