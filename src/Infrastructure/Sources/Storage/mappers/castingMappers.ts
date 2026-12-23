@@ -1,8 +1,5 @@
-import type {
-    Agency,
-    FashionModel,
-} from "../../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
-import type { Agency as AgencyRow, FashionModel as FashionModelRow } from "../generated/prisma/client.js";
+import { Agency, FashionModel } from "../../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { Agency as AgencyRow, FashionModel as FashionModelRow } from "../generated/prisma/client.js";
 
 // Prisma rows stay in Sources/Storage (D26); CleanCode sees only its own records.
 

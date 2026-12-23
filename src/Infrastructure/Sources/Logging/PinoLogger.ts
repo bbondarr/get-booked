@@ -1,11 +1,21 @@
-import { pino, type Logger } from "pino";
-import type { LogContext, LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { pino, Logger } from "pino";
+import { LogContext, LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+
+/** Pino's level names. */
+export enum LogLevel {
+    Trace = "trace",
+    Debug = "debug",
+    Info = "info",
+    Warn = "warn",
+    Error = "error",
+    Fatal = "fatal",
+}
 
 /** LoggerInterface backed by pino. Logging failures are swallowed so they never change a business result. */
 export class PinoLogger implements LoggerInterface {
     private constructor(private readonly logger: Logger) {}
 
-    static create(options: { level: string; pretty: boolean; process: string }): PinoLogger {
+    static create(options: { level: LogLevel; pretty: boolean; process: string }): PinoLogger {
         const logger = pino({
             level: options.level,
             base: { process: options.process },
@@ -18,30 +28,30 @@ export class PinoLogger implements LoggerInterface {
     }
 
     debug(message: string, context?: LogContext): void {
-        this.write("debug", message, context);
+        this.write(LogLevel.Debug, message, context);
     }
 
     info(message: string, context?: LogContext): void {
-        this.write("info", message, context);
+        this.write(LogLevel.Info, message, context);
     }
 
     warning(message: string, context?: LogContext): void {
-        this.write("warn", message, context);
+        this.write(LogLevel.Warn, message, context);
     }
 
     error(message: string, context?: LogContext): void {
-        this.write("error", message, context);
+        this.write(LogLevel.Error, message, context);
     }
 
     critical(message: string, context?: LogContext): void {
-        this.write("fatal", message, context);
+        this.write(LogLevel.Fatal, message, context);
     }
 
     withContext(context: LogContext): LoggerInterface {
         return new PinoLogger(this.logger.child(context));
     }
 
-    private write(level: "debug" | "info" | "warn" | "error" | "fatal", message: string, context?: LogContext): void {
+    private write(level: LogLevel, message: string, context?: LogContext): void {
         try {
             this.logger[level](context ?? {}, message);
         } catch {

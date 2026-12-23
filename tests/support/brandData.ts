@@ -1,10 +1,16 @@
-import type { BrandFacts, BrandResearch } from "../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import {
+    BrandFacts,
+    BrandResearch,
+    CompanyKind,
+    FollowersSource,
+    PhotoKind,
+} from "../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 
 // Valid defaults for an invented brand; each test overrides only what it is about.
 
 export function brandFacts(overrides: Partial<BrandFacts> = {}): BrandFacts {
     return {
-        companyKind: "brand",
+        companyKind: CompanyKind.Brand,
         castsFor: [],
         ownBrands: [],
         pronunciation: "VEH-lah",
@@ -13,7 +19,7 @@ export function brandFacts(overrides: Partial<BrandFacts> = {}): BrandFacts {
         specialisation: "Linen knitwear",
         website: "https://vela.example/",
         instagramHandle: "vela",
-        instagramFollowers: { count: 12_300, source: "search", asOf: new Date("2026-12-01T10:00:00Z") },
+        instagramFollowers: { count: 12_300, source: FollowersSource.Search, asOf: new Date("2026-12-01T10:00:00Z") },
         ...overrides,
     };
 }
@@ -22,8 +28,8 @@ export function brandResearch(overrides: Partial<BrandResearch> = {}): BrandRese
     return {
         facts: brandFacts(),
         photos: [
-            { url: "https://vela.example/shop.jpg", kind: "ecomm" },
-            { url: "https://vela.example/summer.jpg", kind: "campaign" },
+            { url: "https://vela.example/shop.jpg", kind: PhotoKind.Ecomm },
+            { url: "https://vela.example/summer.jpg", kind: PhotoKind.Campaign },
         ],
         ...overrides,
     };

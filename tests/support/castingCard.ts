@@ -1,4 +1,4 @@
-import type { CastingCard } from "../../src/CleanCode/UseCases/NotifyModel/notifyModel.types.js";
+import { CastingCard } from "../../src/CleanCode/UseCases/NotifyModel/notifyModel.types.js";
 
 export function castingCard(overrides: Partial<CastingCard> = {}): CastingCard {
     return {

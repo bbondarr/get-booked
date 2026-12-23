@@ -1,35 +1,37 @@
-import type { AdminAlertsInterface } from "../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
+import { AdminAlertsInterface } from "../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
 import { NotifyModelUseCase } from "../../CleanCode/UseCases/NotifyModel/NotifyModelUseCase.js";
+import { NotifyResearchUseCase } from "../../CleanCode/UseCases/NotifyResearch/NotifyResearchUseCase.js";
 import { ProcessCastingEmailUseCase } from "../../CleanCode/UseCases/ProcessCastingEmail/ProcessCastingEmailUseCase.js";
 import { RegisterModelUseCase } from "../../CleanCode/UseCases/RegisterModel/RegisterModelUseCase.js";
 import { ResearchBrandUseCase } from "../../CleanCode/UseCases/ResearchBrand/ResearchBrandUseCase.js";
+import { ResearchCastingUseCase } from "../../CleanCode/UseCases/ResearchCasting/ResearchCastingUseCase.js";
 import { AnthropicBrandPhotoLabeller } from "../Sources/Anthropic/AnthropicBrandPhotoLabeller.js";
 import { AnthropicBrandResearcher } from "../Sources/Anthropic/AnthropicBrandResearcher.js";
-import { AnthropicBrandResolver, ClientAsBrandResolver } from "../Sources/Anthropic/AnthropicBrandResolver.js";
+import { AnthropicBrandResolver } from "../Sources/Anthropic/AnthropicBrandResolver.js";
 import { FashionBookingPdfParser } from "../Sources/BookingPdf/FashionBookingPdfParser.js";
 import { PublicWebClient } from "../Sources/BrandSite/PublicWebClient.js";
 import { WebBrandSite } from "../Sources/BrandSite/WebBrandSite.js";
 import { ApifyInstagramProfiles, NoInstagramProfiles } from "../Sources/Instagram/ApifyInstagramProfiles.js";
 import { PrismaBrandStore } from "../Sources/Storage/PrismaBrandStore.js";
+import { PrismaCastingResearchStore } from "../Sources/Storage/PrismaCastingResearchStore.js";
 import { PrismaCastingStore } from "../Sources/Storage/PrismaCastingStore.js";
 import { PrismaModelRegistrationStore } from "../Sources/Storage/PrismaModelRegistrationStore.js";
 import { PrismaNotificationStore } from "../Sources/Storage/PrismaNotificationStore.js";
-import { createTelegramApi, type TelegramSettings } from "../Sources/Telegram/createTelegramApi.js";
+import { createTelegramApi, TelegramSettings } from "../Sources/Telegram/createTelegramApi.js";
 import { NoAdminAlerts, TelegramAdminAlerts } from "../Sources/Telegram/TelegramAdminAlerts.js";
 import { TelegramCastingMessenger } from "../Sources/Telegram/TelegramCastingMessenger.js";
-import { researchPdf, type PdfResearch } from "./adapters/researchPdf.js";
-import type { Container } from "./container.js";
+import { TelegramResearchMessenger } from "../Sources/Telegram/TelegramResearchMessenger.js";
+import { researchPdf, PdfResearch } from "./adapters/researchPdf.js";
+import { Container } from "./container.js";
 
 // Use-case factories (ts-structure-001): the only place that picks implementations for contracts.
 
-export function createProcessCastingEmail(
-    container: Container,
-    options: { readonly skipLlm?: boolean } = {}
-): ProcessCastingEmailUseCase {
+export function createProcessCastingEmail(container: Container): ProcessCastingEmailUseCase {
     return new ProcessCastingEmailUseCase(
         new FashionBookingPdfParser(),
-        options.skipLlm ? new ClientAsBrandResolver() : new AnthropicBrandResolver(container.anthropic()),
+        new AnthropicBrandResolver(container.anthropic()),
         new PrismaCastingStore(container.database()),
+        container.publisher(),
         container.logger.withContext({ useCase: "ProcessCastingEmail" })
     );
 }
@@ -49,6 +51,15 @@ export function createResearchBrand(
         new AnthropicBrandPhotoLabeller(container.anthropic(), logger),
         new PrismaBrandStore(container.database()),
         logger
+    );
+}
+
+export function createResearchCasting(container: Container): ResearchCastingUseCase {
+    return new ResearchCastingUseCase(
+        createResearchBrand(container),
+        new PrismaCastingResearchStore(container.database()),
+        container.publisher(),
+        container.logger.withContext({ useCase: "ResearchCasting" })
     );
 }
 
@@ -80,7 +91,18 @@ export function createNotifyModel(container: Container): NotifyModelUseCase {
     return new NotifyModelUseCase(
         new PrismaNotificationStore(container.database()),
         new TelegramCastingMessenger(requireTelegramApi(container)),
+        container.publisher(),
         container.logger.withContext({ useCase: "NotifyModel" })
+    );
+}
+
+export function createNotifyResearch(container: Container): NotifyResearchUseCase {
+    const logger = container.logger.withContext({ useCase: "NotifyResearch" });
+
+    return new NotifyResearchUseCase(
+        new PrismaCastingResearchStore(container.database()),
+        new TelegramResearchMessenger(requireTelegramApi(container), logger),
+        logger
     );
 }
 

@@ -342,7 +342,7 @@ a brand summary and a few reference photos.
 - **Fixtures:** PDFs are generated from invented data with the line layout of the real samples; real PDFs hold personal data and stay out. A template change by the agency is therefore *not* caught by tests, only by the admin alert (D24).
 - **Rules followed:** folders mirror `src/` (ts-structure-005); the in-memory store and `PrismaCastingStore` pass the same contract suite (ts-storage-008). `tests/Functional` is not used.
 - **Technical:** ts-jest in ESM mode (transpile only; `npm run typecheck` covers tests), Jest started with `--experimental-vm-modules`.
-- **Not covered:** the quality of Haiku's answers (needs a key), and `worker`, `poller`, which have no behaviour yet.
+- **Not covered:** the quality of Haiku's answers (needs a key), and `poller`, which has no behaviour yet (`worker` is covered since M3).
 - **Bugs found while writing the tests, fixed with regression tests:** (1) a PDF listing the same casting twice created two castings; now the repeat is reported as `duplicate` of the first (same match key as D29). (2) Impossible dates (`31/02/2026`) failed with a plain `RangeError`; now From and To dates are rejected as `UnrecognisedBookingDocument`.
 
 ### D33 — No `type`, `action` or `casting_source_emails` (2026-12-22)
@@ -366,7 +366,7 @@ a brand summary and a few reference photos.
 - **Usage is logged per run** with an estimated cost (Haiku list prices + $0.01 per search).
 - **New dependencies:** `cheerio` (HTML), `sharp` (image size and previews).
 - **Checked against real sites without Claude (2026-12-22):** Liu Jo, Allbirds and PDPaola gave candidates; Marni answers 403 to anything but a browser, so such brands get facts without photos. Sites that add images with JavaScript have the same limit.
-- **Known gap:** two castings for one new brand at the same moment research it twice (a few cents). Decide with the M3 consumer, together with `castings.researchStatus`, which nothing updates yet.
+- **Known gap:** two castings for one new brand at the same moment research it twice (a few cents). Closed by D44 as long as one worker runs.
 
 ### D35 — Instagram through Apify, agency clients, concrete audience (2026-12-22)
 - **Why:** the first live run left Furla without photos (its site answers 403 to us) and without a follower count (search did not show one). The user called both blockers.
@@ -401,7 +401,7 @@ a brand summary and a few reference photos.
 - **Same message twice:** a used code sent again from the chat it linked answers "connected", because Telegram can deliver an update twice.
 - **Card:** as in D17 without "REQUEST" (no kind since D30). The contact is shown only when it differs from "Ask for" and CLIENT; start = end is shown as one time. No translation of notes (D30 stores them as plain text).
 - **One card per casting:** `telegramMessageId` marks it sent. If the process dies between sending and saving, a retry sends a second card; accepted.
-- **Until M3**, `ingest` sends the cards in-process. A card that fails is logged and alerted, and the casting stays stored; `npm run notify -- <casting id>` sends it later. Castings from before the chat was linked are not sent automatically.
+- **Until M3** (now replaced by D43), `ingest` sends the cards in-process. A card that fails is logged and alerted, and the casting stays stored; `npm run notify -- <casting id>` sends it later. Castings from before the chat was linked are not sent automatically.
 - **Admin alerts:** "PDF rejected", "Casting failed", "Casting card not sent". Without a token or admin chat they are only logged. `/chatid` tells the id of a chat.
 - **Secrets:** grammY errors contain the bot token (request address) and message text, so only their message is logged.
 - **`TELEGRAM_API_URL`** exists for the tests (and self-hosted Bot API servers).
@@ -425,6 +425,38 @@ a brand summary and a few reference photos.
 ### D42 — No Telegram links (2026-12-22)
 - **Chosen (user):** removed `CreateTelegramLink`, `LinkTelegramChat`, `npm run link-telegram` and the `telegram_link_codes` table. Signing up creates the model and connects its chat, so links had almost no use left.
 - **Consequence:** a model that changes Telegram account is moved by hand, by setting `models.telegramChatId` (`/chatid` in the new chat tells the value). Signing up again would create a second model, and its Gmail address would be refused as taken.
+
+### D43 — M3 implementation choices (2026-12-23)
+- **Queues:** one topic exchange, `get-booked.events`, and one queue per step: `process-casting-email` and `notify-model`. Brand research (M5) adds its own queue for `casting.created` without touching the others.
+- **Only two messages at first** (D44 adds two): `email.received` and `casting.created`. `casting.changed` is dropped, since changes never arrive by PDF (D29); `brand.researched` comes with M5.
+- **`email.received` carries the whole email with its PDF** (base64), so nothing has to be stored before processing. M4 step 3 can publish without storing the email first. RabbitMQ 4 accepts up to 16 MB per message; the samples are far below that.
+- **Retries:** a failed message waits in a queue per delay (`<queue>.retry.60s`), and RabbitMQ moves it back when the time is up. The delay is in the name because RabbitMQ refuses to change it on an existing queue. After `RETRY_DELAYS_SECONDS` is changed, old retry queues can be deleted once empty.
+- **Permanent errors** are the business exceptions and messages that cannot be read; everything else is retried. A model that blocked the bot is therefore retried too, then dead-lettered.
+- **Nothing gets lost:** a message is acknowledged only after its work is done, and published messages are confirmed by RabbitMQ (arnavmq's `publish` does not wait for that, so `RabbitMqPublisher` uses its own channel). Castings are stored before `casting.created` is published; if the worker dies in between, the repeated email finds its stored castings and announces them again. `NotifyModel` skips cards already sent.
+- **Known gap:** a message that is not valid JSON goes to the dead queue without an admin alert (only a log entry), because arnavmq rejects it before our code sees it. Our own publisher never sends one.
+- **One message per queue at a time** in each worker. More workers can process two emails about the same casting at the same moment and store it twice; run one worker until that matters.
+- **No bot token:** the worker leaves `notify-model` alone, so cards wait and are sent once a token is set.
+- **`ingest --skip-llm` is gone** and nothing replaces it: the worker always needs Claude.
+- **Logs:** arnavmq's messages are logged without their details, which contain the whole email.
+
+### D44 — Research in the pipeline and its reply (2026-12-23)
+- **Flow:** `casting.created` → `ResearchCasting` → `brand.researched`. The reply (`NotifyResearch`) needs both the card and the research, and cached research can be faster than the card. So `NotifyModel` publishes `card.sent`, and the reply listens to both events: the first one finds the other part missing and does nothing. No waiting, no retries.
+- **Events carry only the casting id;** the state is on the casting: `researchStatus` is the outcome (`done` or `failed`), and the new column `researchMessageId` is the reply. A repeated event therefore sends nothing twice.
+- **An unknown brand is a result:** the model is told, the admin is not. Other errors are retried (D24); after the last retry the model is told and the admin gets an alert. With the default delays that is about 36 minutes after the card.
+- **When research works after all** (`ingest` again), the outcome changes, the old reply is forgotten and the model gets the result.
+- **Photos before the summary**, silently. They fail most often, and while nothing was sent a retry repeats nothing. If Telegram refuses the album (one bad photo is enough), the photos go one by one and the summary says which kind is missing. If the summary itself fails after the photos, a retry sends the photos again; accepted.
+- **Research cannot be switched off.** Nothing writes the database status `skipped` any more; an old casting that has it counts as not researched.
+- **Double research** of one new brand (D34) cannot happen with one worker, which handles one casting at a time.
+- **A use case may call another use case directly.** `ResearchCasting` takes `ResearchBrandUseCase` itself, with no interface in between. Interfaces are for what Infrastructure implements.
+- **Shutdown:** Compose gives the worker 2 minutes to finish, because repeating a research costs credit.
+
+### D45 — Enums instead of string unions (2026-12-23)
+- A fixed set of strings is a TypeScript `enum`, not a union such as `"sent" | "failed"`. The values are the strings used before, so stored research, queue names and command output did not change.
+- Tests keep plain strings for data from outside (Claude's answers, database values, command output, queue names in e2e), so that a changed enum value fails a test.
+
+### D46 — No `import type` (2026-12-23)
+- Types are imported like everything else: `import { X }`, never `import type { X }` or `import { type X }`. ESLint reports both, and `npm run lint -- --fix` corrects them.
+- `verbatimModuleSyntax` is off in `tsconfig.json`, because it demands the `type` keyword. TypeScript, tsx and Jest leave out imports that are only used as types, so nothing extra is loaded at runtime.
 
 ---
 
@@ -465,7 +497,7 @@ a brand summary and a few reference photos.
   C) `.ics` file sent in Telegram (manual, can't update).
   Slots are alternatives (D19) → one event per casting, alternative time in the description.
 - **Known gap — plain-email cancellations and updates (accepted for now).** The poller only reads emails with a PDF (D13). A cancellation or change sent as a plain email ("Rosso Prezioso cancelled", "moved to 15:00") is **not detected**; the model must handle it manually. Possible fix later: a Haiku classifier for `@fashionmodel.it` emails without a PDF → `{ action: cancel|update|other, refers_to }` → Telegram alert replying to the matching casting card (alert only, per D11).
-- **Tests:** built, see D32. Still open: a manual live check of the brand resolver (uses API credit), a live smoke check of the research agent on 3–5 known brands (structure only), RabbitMQ via Testcontainers once queues have consumers (M3), Gmail / Telegram behind interfaces and faked.
+- **Tests:** built, see D32. Still open: a manual live check of the brand resolver (uses API credit), a live smoke check of the research agent on 3–5 known brands (structure only), Gmail / Telegram behind interfaces and faked.
 - **Known gap — brand duplicates (accepted for now, 2026-12-21).** Brands are upserted on an exact normalized name (lowercase, letters and digits only). Variants that normalize differently become separate brands: "Rosso Prezioso" vs "Rosso Prezioso Milano", typos ("rossoprezioco"), abbreviations, a parent brand vs a line. The first spelling seen stays the display name. Research then runs, and is cached, per duplicate.
 - **TODO — brand de-duplication.** Before creating a brand, look for similar existing ones (DB checks: e.g. `pg_trgm` similarity on `normalizedName`, an alias table, matching website / Instagram handle once research has them), then decide same-or-new (possibly an LLM step). User's idea: this may need a multi-step flow and LangGraph. Note: D2 says no LangGraph; a lookup plus one confirming LLM call may be enough, so re-evaluate D2 when this is built. Merging must re-point `castings.brandId` and keep one research result.
 - **`UNCHECKED` / `UNLOCKED` — skipped for now.** Not parsed, not shown, not a D11 change trigger. The raw PDF is stored (D7), so they can be backfilled if they turn out to matter.

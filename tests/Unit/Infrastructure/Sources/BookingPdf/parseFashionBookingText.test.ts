@@ -1,14 +1,15 @@
 import { describe, expect, test } from "@jest/globals";
 import { UnrecognisedBookingDocumentException } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.exceptions.js";
 import { parseFashionBookingText } from "../../../../../src/Infrastructure/Sources/BookingPdf/parseFashionBookingText.js";
-import { asTextLayer, bookingLines, type BookingLinesInput } from "../../../../support/pdf/fashionLines.js";
+import { asTextLayer, bookingLines, BookingLinesInput, PdfTitle } from "../../../../support/pdf/fashionLines.js";
+import { CastingFormat } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 
 const parse = (input: BookingLinesInput = {}) => parseFashionBookingText(asTextLayer(bookingLines(input)));
 
 describe("parseFashionBookingText", () => {
     test("reads every field", () => {
         expect(parse({ contact: "Giulia", askFor: "Anna" })).toEqual({
-            format: "booking",
+            format: CastingFormat.Booking,
             modelNameOnPdf: "Test M.",
             bookerName: "tina",
             dateFrom: "2026-12-21",
@@ -24,7 +25,7 @@ describe("parseFashionBookingText", () => {
     });
 
     test("reads a CASTING title exactly like a REQUEST title", () => {
-        expect(parse({ title: "CASTING" })).toEqual(parse({ title: "REQUEST" }));
+        expect(parse({ title: PdfTitle.Casting })).toEqual(parse({ title: PdfTitle.Request }));
     });
 
     test("reads both alternative times", () => {

@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "@jest/globals";
 import { textMessage } from "../support/anthropic/brandMessage.js";
-import { startClaudeStub, type ClaudeStub } from "../support/anthropic/startClaudeStub.js";
+import { startClaudeStub, ClaudeStub } from "../support/anthropic/startClaudeStub.js";
 import { extractedFacts } from "../support/brandData.js";
-import { createTestDatabase, type TestDatabase } from "../support/database/createTestDatabase.js";
-import { runBin, type BinResult } from "../support/process/spawnBin.js";
+import { createTestDatabase, TestDatabase } from "../support/database/createTestDatabase.js";
+import { BinName, BinResult, runBin } from "../support/process/spawnBin.js";
 
 // `npm run research` as a real process. The brand has no website, so nothing leaves this machine.
 
@@ -11,7 +11,7 @@ let database: TestDatabase;
 let claude: ClaudeStub;
 
 const research = (...args: string[]): Promise<BinResult> =>
-    runBin("research", args, {
+    runBin(BinName.Research, args, {
         DATABASE_URL: database.url,
         ANTHROPIC_API_KEY: "test-key",
         ANTHROPIC_BASE_URL: claude.url,

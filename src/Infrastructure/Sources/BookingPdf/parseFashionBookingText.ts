@@ -1,5 +1,6 @@
-import type {
+import {
     CastingDraft,
+    CastingFormat,
     DraftSlot,
 } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { failer, TITLE_WORD, toIsoDate, toIsoTime, toLines } from "./fashionText.js";
@@ -26,8 +27,14 @@ const FROM_LINE = /^From:/;
 const TO_LINE = /^To:/;
 const BUILD_LINE =
     /^BUILD INFORMATION\s+Date:\s*(\d{2}\/\d{2}\/\d{4})(?:\s+(\d{1,2}[:.]\d{2}))?\s+Booker:\s*(.*?)\s+Group:\s*(.*)$/;
-const LABELS = ["CLIENT", "Contact", "Ask For", "Note for Model"] as const;
-type Label = (typeof LABELS)[number];
+
+/** The labels as printed on the PDF. */
+enum Label {
+    Client = "CLIENT",
+    Contact = "Contact",
+    AskFor = "Ask For",
+    Note = "Note for Model",
+}
 
 export function isFashionBooking(lines: readonly string[]): boolean {
     return lines[0] === "FASHION" && lines.some((line) => line.startsWith("BUILD INFORMATION"));
@@ -74,7 +81,7 @@ export function parseFashionBookingText(text: string): CastingDraft {
     const [, buildDate, buildTime, booker = ""] = build;
 
     const placeIndex = lines.indexOf("Place");
-    const clientIndex = lines.findIndex((line) => labelOf(line) === "CLIENT");
+    const clientIndex = lines.findIndex((line) => labelOf(line) === Label.Client);
 
     if (placeIndex < 0 || clientIndex < placeIndex) {
         fail("no Place block before CLIENT");
@@ -83,12 +90,12 @@ export function parseFashionBookingText(text: string): CastingDraft {
     const address = lines.slice(placeIndex + 1, clientIndex).join(", ") || fail("empty Place");
 
     const fields = readLabelled(lines.slice(clientIndex, buildIndex));
-    const client = fields.get("CLIENT") ?? fail("empty CLIENT");
+    const client = fields.get(Label.Client) ?? fail("empty CLIENT");
 
     const builtAtDate = toIsoDate(buildDate);
 
     return {
-        format: "booking",
+        format: CastingFormat.Booking,
         modelNameOnPdf: modelNameOnPdf.trim(),
         bookerName: booker.trim() || null,
         dateFrom,
@@ -96,9 +103,9 @@ export function parseFashionBookingText(text: string): CastingDraft {
         slots,
         address,
         client,
-        contact: fields.get("Contact") ?? null,
-        askFor: fields.get("Ask For") ?? null,
-        note: fields.get("Note for Model") ?? null,
+        contact: fields.get(Label.Contact) ?? null,
+        askFor: fields.get(Label.AskFor) ?? null,
+        note: fields.get(Label.Note) ?? null,
         builtAt: builtAtDate ? `${builtAtDate}T${toIsoTime(buildTime) ?? "00:00"}` : null,
     };
 }
@@ -130,8 +137,8 @@ function toSlots(starts: readonly string[], ends: readonly string[]): DraftSlot[
 
 function labelOf(line: string): Label | null {
     // Longest first so "Note for Model" is not read as something shorter.
-    for (const label of [...LABELS].sort((a, b) => b.length - a.length)) {
-        if (line === label || line.startsWith(`${label} `)) {
+    for (const label of Object.values(Label).sort((a, b) => b.length - a.length)) {
+        if (`${line} `.startsWith(`${label} `)) {
             return label;
         }
     }

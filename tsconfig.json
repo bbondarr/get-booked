@@ -18,7 +18,6 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
 
-    "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,

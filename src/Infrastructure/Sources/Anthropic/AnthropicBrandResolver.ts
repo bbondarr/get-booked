@@ -1,7 +1,7 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import type { BrandResolverInterface } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
+import { BrandResolverInterface } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
 
 // Who a casting is for (D10, D30): the brand named in the note, else the CLIENT. Haiku 5.5 + structured output (D3, D4).
 
@@ -54,12 +54,5 @@ export class AnthropicBrandResolver implements BrandResolverInterface {
         }
 
         return { brandName: parsed.brand_name.trim() };
-    }
-}
-
-/** For `ingest --skip-llm`: the CLIENT as written is the brand. */
-export class ClientAsBrandResolver implements BrandResolverInterface {
-    resolve(input: { readonly client: string }): Promise<{ readonly brandName: string }> {
-        return Promise.resolve({ brandName: input.client.trim() });
     }
 }

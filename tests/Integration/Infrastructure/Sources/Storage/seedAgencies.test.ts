@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "@jest/globals";
 import { seedAgencies } from "../../../../../src/Infrastructure/Sources/Storage/seedAgencies.js";
-import { createTestDatabase, type TestDatabase } from "../../../../support/database/createTestDatabase.js";
+import { createTestDatabase, TestDatabase } from "../../../../support/database/createTestDatabase.js";
 
 let database: TestDatabase;
 

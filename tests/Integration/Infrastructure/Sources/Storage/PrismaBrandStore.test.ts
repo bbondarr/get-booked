@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "@jest/globals";
 import { PrismaBrandStore } from "../../../../../src/Infrastructure/Sources/Storage/PrismaBrandStore.js";
 import { brandFacts, brandResearch } from "../../../../support/brandData.js";
-import { createTestDatabase, type TestDatabase } from "../../../../support/database/createTestDatabase.js";
+import { createTestDatabase, TestDatabase } from "../../../../support/database/createTestDatabase.js";
 import { brandStoreContract } from "../../../../support/storage/brandStoreContract.js";
+import { PhotoKind } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 
 let database: TestDatabase;
 
@@ -48,7 +49,7 @@ describe("PrismaBrandStore rows", () => {
         const { store, brandId } = await create();
         const research = brandResearch({
             facts: brandFacts({ ownBrands: [{ name: "Alba", website: null }] }),
-            photos: [{ url: "https://alba.example/1.jpg", kind: "campaign", ownBrand: "Alba" }],
+            photos: [{ url: "https://alba.example/1.jpg", kind: PhotoKind.Campaign, ownBrand: "Alba" }],
         });
         await store.saveResearch(brandId, research, new Date());
         await expect(store.findBrand(brandId)).resolves.toMatchObject({ research });

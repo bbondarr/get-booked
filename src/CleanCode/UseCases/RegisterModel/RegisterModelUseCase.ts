@@ -1,33 +1,41 @@
-import type { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
+import { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
 import { parseGmailAddress } from "../../Shared/Domain/gmailAddress.js";
-import type { AgencyOption, ModelRegistrationStoreInterface, SignUp } from "./registerModel.contracts.js";
+import { AgencyOption, ModelRegistrationStoreInterface, SignUp } from "./registerModel.contracts.js";
 
 export const MAX_WRONG_PASSWORDS = 5;
 export const BLOCKED_MINUTES = 60;
 
-export type RegisterModelStatus =
+export enum RegisterModelStatus {
     /** No password is configured, so nobody can sign up. */
-    | "closed"
-    | "password_needed"
-    | "wrong_password"
-    | "too_many_attempts"
+    Closed = "closed",
+    PasswordNeeded = "password_needed",
+    WrongPassword = "wrong_password",
+    TooManyAttempts = "too_many_attempts",
+    AgencyNeeded = "agency_needed",
     /** The agencies have not been seeded. */
-    | "no_agencies"
-    | "gmail_needed"
-    | "invalid_gmail"
-    | "gmail_taken"
-    | "registered"
-    | "already_registered";
+    NoAgencies = "no_agencies",
+    GmailNeeded = "gmail_needed",
+    InvalidGmail = "invalid_gmail",
+    GmailTaken = "gmail_taken",
+    Registered = "registered",
+    AlreadyRegistered = "already_registered",
+}
 
 export type RegisterModelResult =
-    | { readonly status: RegisterModelStatus }
-    | { readonly status: "agency_needed"; readonly agencies: readonly AgencyOption[] };
+    | { readonly status: Exclude<RegisterModelStatus, RegisterModelStatus.AgencyNeeded> }
+    | { readonly status: RegisterModelStatus.AgencyNeeded; readonly agencies: readonly AgencyOption[] };
+
+export enum SignUpActionType {
+    Open = "open",
+    Text = "text",
+    Agency = "agency",
+}
 
 /** What the person did: opened the bot, wrote something, or chose an agency from the list. */
 export type SignUpAction =
-    | { readonly type: "open" }
-    | { readonly type: "text"; readonly text: string }
-    | { readonly type: "agency"; readonly agencyId: string };
+    | { readonly type: SignUpActionType.Open }
+    | { readonly type: SignUpActionType.Text; readonly text: string }
+    | { readonly type: SignUpActionType.Agency; readonly agencyId: string };
 
 export interface RegisterModelInput {
     readonly chatId: number;
@@ -60,11 +68,11 @@ export class RegisterModelUseCase {
         }
 
         if (signUp.agencyId !== null && signUp.gmailAddress !== null) {
-            return { status: "already_registered" };
+            return { status: RegisterModelStatus.AlreadyRegistered };
         }
 
         // Also after the first choice, so that a wrong tap can be corrected until sign-up is complete.
-        if (action.type === "agency") {
+        if (action.type === SignUpActionType.Agency) {
             return this.chooseAgency(signUp, action.agencyId);
         }
 
@@ -72,29 +80,31 @@ export class RegisterModelUseCase {
             return this.askForAgency();
         }
 
-        return action.type === "text" ? this.enterGmail(signUp, action.text) : { status: "gmail_needed" };
+        return action.type === SignUpActionType.Text
+            ? this.enterGmail(signUp, action.text)
+            : { status: RegisterModelStatus.GmailNeeded };
     }
 
     private async enterPassword(chatId: number, name: string, action: SignUpAction): Promise<RegisterModelResult> {
         if (this.password === null) {
-            return { status: "closed" };
+            return { status: RegisterModelStatus.Closed };
         }
 
-        if (action.type !== "text") {
-            return { status: "password_needed" };
+        if (action.type !== SignUpActionType.Text) {
+            return { status: RegisterModelStatus.PasswordNeeded };
         }
 
         const wrong = this.recentWrongPasswords(chatId);
 
         if (wrong >= MAX_WRONG_PASSWORDS) {
-            return { status: "too_many_attempts" };
+            return { status: RegisterModelStatus.TooManyAttempts };
         }
 
         if (action.text.trim() !== this.password) {
             this.wrongPasswords.set(chatId, { count: wrong + 1, lastAt: new Date().getTime() });
             this.logger.warning("Wrong bot password", { attempt: wrong + 1 });
 
-            return { status: "wrong_password" };
+            return { status: RegisterModelStatus.WrongPassword };
         }
 
         const modelId = await this.store.createModel({ chatId, name });
@@ -110,10 +120,10 @@ export class RegisterModelUseCase {
         if (agencies.length === 0) {
             this.logger.error("Nobody can sign up: there are no agencies");
 
-            return { status: "no_agencies" };
+            return { status: RegisterModelStatus.NoAgencies };
         }
 
-        return { status: "agency_needed", agencies };
+        return { status: RegisterModelStatus.AgencyNeeded, agencies };
     }
 
     private async chooseAgency(signUp: SignUp, agencyId: string): Promise<RegisterModelResult> {
@@ -126,27 +136,27 @@ export class RegisterModelUseCase {
 
         await this.store.saveAgency(signUp.modelId, agencyId);
 
-        return { status: "gmail_needed" };
+        return { status: RegisterModelStatus.GmailNeeded };
     }
 
     private async enterGmail(signUp: SignUp, text: string): Promise<RegisterModelResult> {
         const gmailAddress = parseGmailAddress(text);
 
         if (!gmailAddress) {
-            return { status: "invalid_gmail" };
+            return { status: RegisterModelStatus.InvalidGmail };
         }
 
         if (await this.store.isGmailTaken(gmailAddress)) {
             this.logger.warning("Gmail address already belongs to another model", { modelId: signUp.modelId });
 
-            return { status: "gmail_taken" };
+            return { status: RegisterModelStatus.GmailTaken };
         }
 
         await this.store.saveGmail(signUp.modelId, gmailAddress);
 
         this.logger.info("Model registered", { modelId: signUp.modelId });
 
-        return { status: "registered" };
+        return { status: RegisterModelStatus.Registered };
     }
 
     private recentWrongPasswords(chatId: number): number {

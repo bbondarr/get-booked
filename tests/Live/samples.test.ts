@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "@jest/globals";
 import { normalizeBrandName } from "../../src/CleanCode/Shared/Domain/brandName.js";
-import { createContainer } from "../../src/Infrastructure/IoC/container.js";
+import { createContainer, ProcessName } from "../../src/Infrastructure/IoC/container.js";
 import { AnthropicBrandResolver } from "../../src/Infrastructure/Sources/Anthropic/AnthropicBrandResolver.js";
 import { FashionBookingPdfParser } from "../../src/Infrastructure/Sources/BookingPdf/FashionBookingPdfParser.js";
 
@@ -17,7 +17,7 @@ const expected = existsSync(expectedFile)
     : {};
 const files = readdirSync(samplesFolder).filter((name) => name.toLowerCase().endsWith(".pdf"));
 
-const container = createContainer("cli");
+const container = createContainer(ProcessName.Cli);
 const parser = new FashionBookingPdfParser();
 const report: string[] = [];
 

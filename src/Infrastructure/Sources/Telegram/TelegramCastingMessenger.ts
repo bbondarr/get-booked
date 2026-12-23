@@ -1,6 +1,6 @@
-import type { Api } from "grammy";
-import type { CastingMessengerInterface } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.contracts.js";
-import type { CastingCard } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
+import { Api } from "grammy";
+import { CastingMessengerInterface } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.contracts.js";
+import { CastingCard } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
 import { castingCardHtml } from "./castingCardHtml.js";
 import { callTelegram } from "./createTelegramApi.js";
 

@@ -1,9 +1,10 @@
 import { normalizeBrandName } from "../../../CleanCode/Shared/Domain/brandName.js";
-import type { BrandStoreInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
-import type { BrandResearch, ResearchedBrand } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
-import type { Database } from "./createPrismaClient.js";
+import { BrandStoreInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
+import { BrandResearch, ResearchedBrand } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { Database } from "./createPrismaClient.js";
 import { isUuid } from "./isUuid.js";
 import { toResearchedBrand, toResearchJson } from "./mappers/brandMappers.js";
+import { ResearchStatus } from "./generated/prisma/client.js";
 
 export class PrismaBrandStore implements BrandStoreInterface {
     constructor(private readonly db: Database) {}
@@ -19,11 +20,11 @@ export class PrismaBrandStore implements BrandStoreInterface {
     }
 
     async markResearchRunning(brandId: string): Promise<void> {
-        await this.db.brand.update({ where: { id: brandId }, data: { researchStatus: "running" } });
+        await this.db.brand.update({ where: { id: brandId }, data: { researchStatus: ResearchStatus.running } });
     }
 
     async markResearchFailed(brandId: string): Promise<void> {
-        await this.db.brand.update({ where: { id: brandId }, data: { researchStatus: "failed" } });
+        await this.db.brand.update({ where: { id: brandId }, data: { researchStatus: ResearchStatus.failed } });
     }
 
     async saveResearch(brandId: string, research: BrandResearch, researchedAt: Date): Promise<void> {
@@ -33,7 +34,7 @@ export class PrismaBrandStore implements BrandStoreInterface {
                 research: toResearchJson(research),
                 website: research.facts.website,
                 instagramHandle: research.facts.instagramHandle,
-                researchStatus: "done",
+                researchStatus: ResearchStatus.done,
                 researchedAt,
             },
         });

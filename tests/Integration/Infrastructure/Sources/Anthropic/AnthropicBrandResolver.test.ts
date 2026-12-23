@@ -1,7 +1,7 @@
 import { describe, expect, test } from "@jest/globals";
 import { AnthropicBrandResolver } from "../../../../../src/Infrastructure/Sources/Anthropic/AnthropicBrandResolver.js";
 import { brandMessage, textMessage } from "../../../../support/anthropic/brandMessage.js";
-import { mockAnthropic, type MockReply } from "../../../../support/anthropic/mockAnthropic.js";
+import { mockAnthropic, MockReply } from "../../../../support/anthropic/mockAnthropic.js";
 
 // The real SDK against mocked HTTP: checks what we send and how we read answers, not how good the answers are.
 

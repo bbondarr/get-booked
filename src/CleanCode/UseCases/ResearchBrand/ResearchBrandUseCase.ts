@@ -1,5 +1,5 @@
-import type { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
-import type {
+import { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
+import {
     BrandPhotoLabellerInterface,
     BrandResearcherInterface,
     BrandImagesInterface,
@@ -11,16 +11,19 @@ import {
     BrandNotIdentifiedException,
     InstagramUnavailableError,
 } from "./researchBrand.exceptions.js";
-import type {
+import {
     BrandFacts,
     BrandPhoto,
+    BrandPhotoKind,
     BrandResearch,
     BrandResearchResult,
+    FollowersSource,
     InstagramProfile,
     OwnBrand,
     PhotoCandidate,
     PhotoKind,
     PhotoLabel,
+    PhotoSource,
     ResearchedBrand,
 } from "./researchBrand.types.js";
 
@@ -200,7 +203,7 @@ export class ResearchBrandUseCase {
         try {
             const urls = (await profile)?.photoUrls ?? [];
 
-            return await this.label(brandName, await this.images.loadPhotoCandidates(urls, "instagram"));
+            return await this.label(brandName, await this.images.loadPhotoCandidates(urls, PhotoSource.Instagram));
         } catch (error) {
             this.logger.warning("Could not get photos from Instagram", { brand: brandName, error });
 
@@ -226,7 +229,7 @@ export class ResearchBrandUseCase {
 
             return count === null
                 ? facts
-                : { ...facts, instagramFollowers: { count, source: "apify", asOf: new Date() } };
+                : { ...facts, instagramFollowers: { count, source: FollowersSource.Apify, asOf: new Date() } };
         } catch (error) {
             if (!(error instanceof InstagramUnavailableError)) {
                 throw error;
@@ -240,7 +243,7 @@ export class ResearchBrandUseCase {
 }
 
 function pickPhotos(labels: readonly PhotoLabel[]): BrandPhoto[] {
-    return [...pick(labels, "ecomm"), ...pick(labels, "campaign")];
+    return [...pick(labels, PhotoKind.Ecomm), ...pick(labels, PhotoKind.Campaign)];
 }
 
 function isComplete(photos: readonly BrandPhoto[]): boolean {
@@ -251,25 +254,25 @@ function isComplete(photos: readonly BrandPhoto[]): boolean {
 function fillUp(photos: readonly BrandPhoto[], more: readonly BrandPhoto[]): BrandPhoto[] {
     const all = [...photos, ...more];
 
-    return (["ecomm", "campaign"] as const).flatMap((kind) =>
+    return ([PhotoKind.Ecomm, PhotoKind.Campaign] as const).flatMap((kind) =>
         all.filter((photo) => photo.kind === kind).slice(0, PHOTOS_PER_KIND)
     );
 }
 
 /** The first photo of each kind of every brand, then the second ones. Campaign photos start at another brand. */
 function takeTurns(perBrand: readonly (readonly BrandPhoto[])[]): BrandPhoto[] {
-    const turns = (kind: PhotoKind, brands: readonly (readonly BrandPhoto[])[]): BrandPhoto[] => {
+    const turns = (kind: BrandPhotoKind, brands: readonly (readonly BrandPhoto[])[]): BrandPhoto[] => {
         const photos = brands.map((brand) => brand.filter((photo) => photo.kind === kind));
 
         return Array.from({ length: PHOTOS_PER_KIND }, (_, turn) => photos.flatMap((list) => list[turn] ?? [])).flat();
     };
     const shifted = [...perBrand.slice(PHOTOS_PER_KIND), ...perBrand.slice(0, PHOTOS_PER_KIND)];
 
-    return [...turns("ecomm", perBrand), ...turns("campaign", shifted)];
+    return [...turns(PhotoKind.Ecomm, perBrand), ...turns(PhotoKind.Campaign, shifted)];
 }
 
 /** Only photos with a person in them: the model wants to see how the brand shoots people (D18). */
-function pick(labels: readonly PhotoLabel[], kind: PhotoKind): BrandPhoto[] {
+function pick(labels: readonly PhotoLabel[], kind: BrandPhotoKind): BrandPhoto[] {
     return labels
         .filter((label) => label.kind === kind && label.personVisible)
         .slice(0, PHOTOS_PER_KIND)

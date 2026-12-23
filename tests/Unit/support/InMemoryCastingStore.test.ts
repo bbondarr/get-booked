@@ -1,7 +1,4 @@
-import type {
-    Agency,
-    FashionModel,
-} from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { Agency, FashionModel } from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { castingStoreContract } from "../../support/storage/castingStoreContract.js";
 import { InMemoryCastingStore } from "../../support/storage/InMemoryCastingStore.js";
 

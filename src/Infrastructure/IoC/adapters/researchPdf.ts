@@ -1,10 +1,10 @@
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
-import type {
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import {
     BookingDocumentParserInterface,
     BrandResolverInterface,
 } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
-import type { CastingDraft } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
-import type { BrandResearchResult } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { CastingDraft } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { BrandResearchResult } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 
 // Manual test only (D37): what M1 and M5 make of a PDF, before the worker connects them (M3).
 // Stores the brands and their research, but no casting or email, so the same PDF can be sent again.

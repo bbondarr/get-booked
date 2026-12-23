@@ -52,7 +52,8 @@ export default config(
             "no-console": "error",
             "prefer-const": "error",
             "@typescript-eslint/no-explicit-any": "warn",
-            "@typescript-eslint/consistent-type-imports": "error",
+            // Types are imported like everything else (D46): no `import type { X }` and no `import { type X }`.
+            "@typescript-eslint/consistent-type-imports": ["error", { prefer: "no-type-imports" }],
 
             // Ported from the user's .eslintrc (D31). Its filenames rule is left out: it conflicts with
             // "file name equal to the class name" in the architecture rules (ts-dto naming, D26).

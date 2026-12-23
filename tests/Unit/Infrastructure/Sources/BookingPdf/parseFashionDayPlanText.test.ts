@@ -1,6 +1,7 @@
 import { describe, expect, test } from "@jest/globals";
 import { parseFashionDayPlanText } from "../../../../../src/Infrastructure/Sources/BookingPdf/parseFashionDayPlanText.js";
 import { asTextLayer, dayPlanLines } from "../../../../support/pdf/fashionLines.js";
+import { CastingFormat } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 
 const HEADER = "Test M. DAY PLAN 13/11/2026";
 const parseEntry = (title: string, ...rest: string[]) =>
@@ -9,7 +10,7 @@ const parseEntry = (title: string, ...rest: string[]) =>
 describe("parseFashionDayPlanText", () => {
     test("reads every casting of the day", () => {
         const common = {
-            format: "day_plan",
+            format: CastingFormat.DayPlan,
             modelNameOnPdf: "Test M.",
             bookerName: null,
             dateFrom: "2026-11-13",

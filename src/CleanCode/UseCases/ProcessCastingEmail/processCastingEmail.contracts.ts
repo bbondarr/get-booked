@@ -1,6 +1,6 @@
 // Contracts owned by the use case (ts-usecase-002, D26); implemented in Infrastructure/Sources.
 
-import type {
+import {
     Agency,
     FashionModel,
     IncomingCastingEmail,
@@ -36,7 +36,8 @@ export interface CastingMatchKey {
 export interface CastingStoreInterface {
     findModel(modelId: string): Promise<FashionModel | null>;
     findAgencyByEmailDomain(domain: string): Promise<Agency | null>;
-    hasSourceEmail(modelId: string, messageId: string): Promise<boolean>;
+    /** Ids of the castings that this email created; null when the email was never stored. */
+    findCastingsOfEmail(modelId: string, messageId: string): Promise<readonly string[] | null>;
     /** Active casting with the same match key, or null. Returns its id. */
     findMatchingCasting(key: CastingMatchKey): Promise<string | null>;
     /**
@@ -44,4 +45,10 @@ export interface CastingStoreInterface {
      * Returns the casting ids in order.
      */
     recordEmail(email: IncomingCastingEmail, castings: readonly NewCasting[]): Promise<readonly string[]>;
+}
+
+/** Tells the next steps about new castings. The same casting can be announced more than once. */
+export interface CastingEventsPublisherInterface {
+    /** Resolves only once the event cannot get lost any more. */
+    castingCreated(casting: { readonly castingId: string }): Promise<void>;
 }

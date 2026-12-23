@@ -1,9 +1,12 @@
 import { z } from "zod";
-import type {
+import {
+    CompanyKind,
+    FollowersSource,
+    PhotoKind,
     BrandResearch,
     ResearchedBrand,
 } from "../../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
-import type { Brand as BrandRow } from "../generated/prisma/client.js";
+import { Brand as BrandRow } from "../generated/prisma/client.js";
 
 // `brands.research` JSON ↔ clean records (D21, D26). Dates are ISO strings in the JSON.
 
@@ -11,7 +14,7 @@ const text = z.string().nullable();
 
 const BrandResearchSchema = z.object({
     facts: z.object({
-        companyKind: z.enum(["brand", "casting_agency"]),
+        companyKind: z.enum(CompanyKind),
         castsFor: z.array(z.string()),
         // Added in D38; older research is still good without it.
         ownBrands: z.array(z.object({ name: z.string(), website: text })).default([]),
@@ -24,13 +27,19 @@ const BrandResearchSchema = z.object({
         instagramFollowers: z
             .object({
                 count: z.number(),
-                source: z.enum(["search", "apify"]),
+                source: z.enum(FollowersSource),
                 asOf: z.iso.datetime().transform((value) => new Date(value)),
             })
             .nullable(),
     }),
     photos: z
-        .array(z.object({ url: z.string(), kind: z.enum(["ecomm", "campaign"]), ownBrand: z.string().exactOptional() }))
+        .array(
+            z.object({
+                url: z.string(),
+                kind: z.enum([PhotoKind.Ecomm, PhotoKind.Campaign]),
+                ownBrand: z.string().exactOptional(),
+            })
+        )
         .nullable(),
 });
 

@@ -33,4 +33,9 @@ export interface CastingNotification {
     readonly card: CastingCard;
 }
 
-export type NotifyModelResult = "sent" | "already_sent" | "not_linked";
+export enum NotifyModelResult {
+    Sent = "sent",
+    AlreadySent = "already_sent",
+    /** The model has no Telegram chat. */
+    NotLinked = "not_linked",
+}

@@ -1,4 +1,4 @@
-import { Api, Bot, GrammyError, HttpError, type ApiClientOptions } from "grammy";
+import { Api, Bot, GrammyError, HttpError, ApiClientOptions } from "grammy";
 
 // Telegram Bot API client (D12). Sending goes through `Api`; only the bot process receives, through `Bot`.
 

@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "@jest/globals";
-import type { AgencyOption } from "../../../../../src/CleanCode/UseCases/RegisterModel/registerModel.contracts.js";
+import { AgencyOption } from "../../../../../src/CleanCode/UseCases/RegisterModel/registerModel.contracts.js";
 import {
     BLOCKED_MINUTES,
     MAX_WRONG_PASSWORDS,
+    RegisterModelStatus,
     RegisterModelUseCase,
-    type SignUpAction,
+    SignUpAction,
+    SignUpActionType,
 } from "../../../../../src/CleanCode/UseCases/RegisterModel/RegisterModelUseCase.js";
 import { SilentLogger } from "../../../../support/logging/SilentLogger.js";
 
@@ -55,10 +57,10 @@ describe("RegisterModelUseCase", () => {
             new SilentLogger()
         );
     const act = (action: SignUpAction, chatId = 42) => useCase.execute({ chatId, name: "Anna B", action });
-    const open = () => act({ type: "open" });
-    const send = (text: string, chatId = 42) => act({ type: "text", text }, chatId);
-    const choose = (agencyId: string, chatId = 42) => act({ type: "agency", agencyId }, chatId);
-    const agencyNeeded = () => ({ status: "agency_needed", agencies });
+    const open = () => act({ type: SignUpActionType.Open });
+    const send = (text: string, chatId = 42) => act({ type: SignUpActionType.Text, text }, chatId);
+    const choose = (agencyId: string, chatId = 42) => act({ type: SignUpActionType.Agency, agencyId }, chatId);
+    const agencyNeeded = () => ({ status: RegisterModelStatus.AgencyNeeded, agencies });
 
     beforeEach(() => {
         jest.useFakeTimers();
@@ -74,12 +76,12 @@ describe("RegisterModelUseCase", () => {
     });
 
     test("asks for password, agency and Gmail address, then is done", async () => {
-        await expect(open()).resolves.toEqual({ status: "password_needed" });
+        await expect(open()).resolves.toEqual({ status: RegisterModelStatus.PasswordNeeded });
         await expect(send(" open sesame ")).resolves.toEqual(agencyNeeded());
-        await expect(choose("b")).resolves.toEqual({ status: "gmail_needed" });
-        await expect(send("Anna@Gmail.com")).resolves.toEqual({ status: "registered" });
+        await expect(choose("b")).resolves.toEqual({ status: RegisterModelStatus.GmailNeeded });
+        await expect(send("Anna@Gmail.com")).resolves.toEqual({ status: RegisterModelStatus.Registered });
 
-        const done = { status: "already_registered" };
+        const done = { status: RegisterModelStatus.AlreadyRegistered };
         await expect(open()).resolves.toEqual(done);
         await expect(send("other@gmail.com")).resolves.toEqual(done);
         await expect(choose("a")).resolves.toEqual(done);
@@ -94,18 +96,18 @@ describe("RegisterModelUseCase", () => {
 
         await choose("a");
         useCase = create("changed");
-        await expect(open()).resolves.toEqual({ status: "gmail_needed" });
+        await expect(open()).resolves.toEqual({ status: RegisterModelStatus.GmailNeeded });
     });
 
     test("lets the agency be corrected until sign-up is complete", async () => {
         await send("open sesame");
         await choose("a");
-        await expect(choose("b")).resolves.toEqual({ status: "gmail_needed" });
+        await expect(choose("b")).resolves.toEqual({ status: RegisterModelStatus.GmailNeeded });
         expect(models.get(42)).toMatchObject({ agencyId: "b" });
     });
 
     test("an agency button is no way around the password", async () => {
-        await expect(choose("a")).resolves.toEqual({ status: "password_needed" });
+        await expect(choose("a")).resolves.toEqual({ status: RegisterModelStatus.PasswordNeeded });
         expect(models.size).toBe(0);
     });
 
@@ -117,7 +119,7 @@ describe("RegisterModelUseCase", () => {
 
     test("says so when there are no agencies, and continues once there are", async () => {
         agencies = [];
-        await expect(send("open sesame")).resolves.toEqual({ status: "no_agencies" });
+        await expect(send("open sesame")).resolves.toEqual({ status: RegisterModelStatus.NoAgencies });
         agencies = [{ id: "a", name: "Agency A" }];
         await expect(open()).resolves.toEqual(agencyNeeded());
     });
@@ -126,22 +128,22 @@ describe("RegisterModelUseCase", () => {
         models.set(1, { name: "Other", agencyId: "a", gmailAddress: "taken@gmail.com" });
         await send("open sesame");
         await choose("a");
-        await expect(send("anna@example.com")).resolves.toEqual({ status: "invalid_gmail" });
-        await expect(send("Taken@gmail.com")).resolves.toEqual({ status: "gmail_taken" });
-        await expect(send("anna@gmail.com")).resolves.toEqual({ status: "registered" });
+        await expect(send("anna@example.com")).resolves.toEqual({ status: RegisterModelStatus.InvalidGmail });
+        await expect(send("Taken@gmail.com")).resolves.toEqual({ status: RegisterModelStatus.GmailTaken });
+        await expect(send("anna@gmail.com")).resolves.toEqual({ status: RegisterModelStatus.Registered });
     });
 
     test.each(["", "Open Sesame", "open"])("rejects the password %j", async (password) => {
-        await expect(send(password)).resolves.toEqual({ status: "wrong_password" });
+        await expect(send(password)).resolves.toEqual({ status: RegisterModelStatus.WrongPassword });
         expect(models.size).toBe(0);
     });
 
     test("blocks only the guessing chat, for a while, even with the right password", async () => {
         for (let attempt = 0; attempt < MAX_WRONG_PASSWORDS; attempt++) {
-            await expect(send("guess")).resolves.toEqual({ status: "wrong_password" });
+            await expect(send("guess")).resolves.toEqual({ status: RegisterModelStatus.WrongPassword });
         }
 
-        await expect(send("open sesame")).resolves.toEqual({ status: "too_many_attempts" });
+        await expect(send("open sesame")).resolves.toEqual({ status: RegisterModelStatus.TooManyAttempts });
         await expect(send("open sesame", 43)).resolves.toEqual(agencyNeeded());
 
         jest.advanceTimersByTime(BLOCKED_MINUTES * 60_000);
@@ -150,8 +152,8 @@ describe("RegisterModelUseCase", () => {
 
     test("lets nobody in without a configured password", async () => {
         useCase = create(null);
-        await expect(open()).resolves.toEqual({ status: "closed" });
-        await expect(send("")).resolves.toEqual({ status: "closed" });
+        await expect(open()).resolves.toEqual({ status: RegisterModelStatus.Closed });
+        await expect(send("")).resolves.toEqual({ status: RegisterModelStatus.Closed });
         expect(models.size).toBe(0);
     });
 });

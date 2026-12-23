@@ -1,7 +1,7 @@
 import { PDFParse } from "pdf-parse";
-import type { BookingDocumentParserInterface } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
+import { BookingDocumentParserInterface } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
 import { UnrecognisedBookingDocumentException } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.exceptions.js";
-import type { ParsedBookingDocument } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { ParsedBookingDocument } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { FASHION_TEMPLATE, toLines } from "./fashionText.js";
 import { isFashionBooking, parseFashionBookingText } from "./parseFashionBookingText.js";
 import { isFashionDayPlan, parseFashionDayPlanText } from "./parseFashionDayPlanText.js";

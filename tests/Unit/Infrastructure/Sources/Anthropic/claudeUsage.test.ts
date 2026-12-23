@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { expect, test } from "@jest/globals";
 import { summariseUsage } from "../../../../../src/Infrastructure/Sources/Anthropic/claudeUsage.js";
 

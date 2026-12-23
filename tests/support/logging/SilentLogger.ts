@@ -1,4 +1,4 @@
-import type { LoggerInterface } from "../../../src/CleanCode/Shared/Contract/logger.contracts.js";
+import { LoggerInterface } from "../../../src/CleanCode/Shared/Contract/logger.contracts.js";
 
 export class SilentLogger implements LoggerInterface {
     debug(): void {}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { ResearchBrandUseCase } from "../../../../../src/CleanCode/UseCases/ResearchBrand/ResearchBrandUseCase.js";
-import type {
+import {
     BrandPhotoLabellerInterface,
     BrandResearcherInterface,
     BrandImagesInterface,
@@ -11,8 +11,11 @@ import {
     BrandNotIdentifiedException,
     InstagramUnavailableError,
 } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.exceptions.js";
-import type {
+import {
+    FollowersSource,
+    PhotoKind,
     PhotoLabel,
+    PhotoSource,
     ResearchedBrand,
 } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { brandFacts, brandResearch } from "../../../../support/brandData.js";
@@ -21,7 +24,11 @@ import { InMemoryBrandStore } from "../../../../support/storage/InMemoryBrandSto
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const daysAgo = (days: number): Date => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
-const candidate = { url: "https://vela.example/new.jpg", foundOn: "product_page", preview: new Uint8Array() } as const;
+const candidate = {
+    url: "https://vela.example/new.jpg",
+    foundOn: PhotoSource.ProductPage,
+    preview: new Uint8Array(),
+} as const;
 const label = (url: string, kind: PhotoLabel["kind"], personVisible = true): PhotoLabel => ({
     url,
     kind,
@@ -61,13 +68,13 @@ describe("ResearchBrandUseCase", () => {
             );
         readInstagram.mockReset().mockResolvedValue(null);
         isImageReachable.mockReset().mockResolvedValue(true);
-        labelPhotos.mockReset().mockResolvedValue([label(candidate.url, "ecomm")]);
+        labelPhotos.mockReset().mockResolvedValue([label(candidate.url, PhotoKind.Ecomm)]);
     });
 
     test("researches a new brand and stores facts and photos", async () => {
         const result = await setUp().execute({ brandId: "vela" });
 
-        const expected = { facts: brandFacts(), photos: [{ url: candidate.url, kind: "ecomm" }] };
+        const expected = { facts: brandFacts(), photos: [{ url: candidate.url, kind: PhotoKind.Ecomm }] };
         expect(result).toEqual({
             brandId: "vela",
             brandName: "Vela",
@@ -81,14 +88,14 @@ describe("ResearchBrandUseCase", () => {
 
     test("picks the first two photos of each kind that show a person, ecomm first", async () => {
         labelPhotos.mockResolvedValue([
-            label("c1", "campaign"),
-            label("e1", "ecomm", false),
-            label("e2", "ecomm"),
-            label("o1", "other"),
-            label("c2", "campaign"),
-            label("c3", "campaign"),
-            label("e3", "ecomm"),
-            label("e4", "ecomm"),
+            label("c1", PhotoKind.Campaign),
+            label("e1", PhotoKind.Ecomm, false),
+            label("e2", PhotoKind.Ecomm),
+            label("o1", PhotoKind.Other),
+            label("c2", PhotoKind.Campaign),
+            label("c3", PhotoKind.Campaign),
+            label("e3", PhotoKind.Ecomm),
+            label("e4", PhotoKind.Ecomm),
         ]);
         const { research: found } = await setUp().execute({ brandId: "vela" });
         expect(found.photos?.map((photo) => photo.url)).toEqual(["e2", "e3", "c1", "c2"]);
@@ -170,14 +177,18 @@ describe("ResearchBrandUseCase", () => {
         beforeEach(() => {
             readInstagram.mockResolvedValue({ followers: 12_345, photoUrls: ["post1", "post2", "post3"] });
             labelPhotos.mockImplementation((_brand, candidates) =>
-                Promise.resolve(candidates.map(({ url }) => label(url, url.startsWith("post") ? "campaign" : "ecomm")))
+                Promise.resolve(
+                    candidates.map(({ url }) =>
+                        label(url, url.startsWith("post") ? PhotoKind.Campaign : PhotoKind.Ecomm)
+                    )
+                )
             );
         });
 
         test("uses the exact follower count", async () => {
             const { research: found } = await setUp().execute({ brandId: "vela" });
             expect(readInstagram).toHaveBeenCalledWith("vela");
-            expect(found.facts.instagramFollowers).toEqual({ count: 12_345, source: "apify", asOf: NOW });
+            expect(found.facts.instagramFollowers).toEqual({ count: 12_345, source: FollowersSource.Apify, asOf: NOW });
         });
 
         test("fills missing photos with posts, site photos first", async () => {
@@ -193,17 +204,17 @@ describe("ResearchBrandUseCase", () => {
 
         test("leaves posts alone when the site has enough photos", async () => {
             labelPhotos.mockResolvedValue([
-                label("e1", "ecomm"),
-                label("e2", "ecomm"),
-                label("c1", "campaign"),
-                label("c2", "campaign"),
+                label("e1", PhotoKind.Ecomm),
+                label("e2", PhotoKind.Ecomm),
+                label("c1", PhotoKind.Campaign),
+                label("c2", PhotoKind.Campaign),
             ]);
             await setUp().execute({ brandId: "vela" });
             expect(loadPhotoCandidates).not.toHaveBeenCalled();
         });
 
         test("replaces expired post photos", async () => {
-            const photos = [{ url: "old-post", kind: "campaign" }] as const;
+            const photos = [{ url: "old-post", kind: PhotoKind.Campaign }] as const;
             const useCase = setUp({ research: brandResearch({ photos }), researchedAt: daysAgo(10) });
             isImageReachable.mockResolvedValue(false);
             collectPhotoCandidates.mockRejectedValue(new Error("403"));
@@ -217,7 +228,7 @@ describe("ResearchBrandUseCase", () => {
     test("keeps the approximate follower count when Instagram cannot be read", async () => {
         readInstagram.mockRejectedValue(new InstagramUnavailableError("vela", new Error("Apify is down")));
         const { research: found } = await setUp().execute({ brandId: "vela" });
-        expect(found).toEqual({ facts: brandFacts(), photos: [{ url: candidate.url, kind: "ecomm" }] });
+        expect(found).toEqual({ facts: brandFacts(), photos: [{ url: candidate.url, kind: PhotoKind.Ecomm }] });
     });
 
     test("tries the photos again later when Instagram cannot be read and the site has none", async () => {
@@ -240,17 +251,17 @@ describe("ResearchBrandUseCase", () => {
             labelPhotos.mockImplementation((_brand, [first]) => {
                 const url = first?.url ?? "";
 
-                return Promise.resolve([label(`${url}e`, "ecomm"), label(`${url}c`, "campaign")]);
+                return Promise.resolve([label(`${url}e`, PhotoKind.Ecomm), label(`${url}c`, PhotoKind.Campaign)]);
             });
         });
 
         test("takes photos from different own brands and names them", async () => {
             const { research: found } = await setUp().execute({ brandId: "vela" });
             expect(found.photos).toEqual([
-                { url: `${site("alba")}e`, kind: "ecomm", ownBrand: "alba" },
-                { url: `${site("brina")}e`, kind: "ecomm", ownBrand: "brina" },
-                { url: `${site("corda")}c`, kind: "campaign", ownBrand: "corda" },
-                { url: `${site("dalia")}c`, kind: "campaign", ownBrand: "dalia" },
+                { url: `${site("alba")}e`, kind: PhotoKind.Ecomm, ownBrand: "alba" },
+                { url: `${site("brina")}e`, kind: PhotoKind.Ecomm, ownBrand: "brina" },
+                { url: `${site("corda")}c`, kind: PhotoKind.Campaign, ownBrand: "corda" },
+                { url: `${site("dalia")}c`, kind: PhotoKind.Campaign, ownBrand: "dalia" },
             ]);
         });
 
@@ -261,7 +272,7 @@ describe("ResearchBrandUseCase", () => {
                     : Promise.resolve([{ ...candidate, url: website }])
             );
             labelPhotos.mockImplementation((brand, [first]) =>
-                Promise.resolve(brand === "Vela" ? [] : [label(first?.url ?? "", "ecomm")])
+                Promise.resolve(brand === "Vela" ? [] : [label(first?.url ?? "", PhotoKind.Ecomm)])
             );
             const { research: found } = await setUp().execute({ brandId: "vela" });
             expect(found.photos?.map((photo) => photo.ownBrand)).toEqual(["brina", "corda"]);
@@ -270,10 +281,10 @@ describe("ResearchBrandUseCase", () => {
         test("leaves the own brands alone when its site has enough photos", async () => {
             collectPhotoCandidates.mockResolvedValue([candidate]);
             labelPhotos.mockResolvedValue([
-                label("e1", "ecomm"),
-                label("e2", "ecomm"),
-                label("c1", "campaign"),
-                label("c2", "campaign"),
+                label("e1", PhotoKind.Ecomm),
+                label("e2", PhotoKind.Ecomm),
+                label("c1", PhotoKind.Campaign),
+                label("c2", PhotoKind.Campaign),
             ]);
             await setUp().execute({ brandId: "vela" });
             expect(collectPhotoCandidates).toHaveBeenCalledTimes(1);

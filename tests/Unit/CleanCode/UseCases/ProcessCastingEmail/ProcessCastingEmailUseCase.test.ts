@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { ProcessCastingEmailUseCase } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/ProcessCastingEmailUseCase.js";
-import type {
+import {
     BookingDocumentParserInterface,
     BrandResolverInterface,
+    CastingEventsPublisherInterface,
 } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
 import {
     ModelNotFoundException,
     UnknownAgencyException,
     UnrecognisedBookingDocumentException,
 } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.exceptions.js";
-import type {
+import {
     Agency,
     CastingDraft,
+    CastingEffect,
+    CastingFormat,
     FashionModel,
 } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { castingDraft, incomingEmail } from "../../../../support/castingData.js";
@@ -29,6 +32,7 @@ const agency: Agency = { id: "agency-1", name: "Fashion", emailDomain: "fashionm
 describe("ProcessCastingEmailUseCase", () => {
     const parse = jest.fn<BookingDocumentParserInterface["parse"]>();
     const resolve = jest.fn<BrandResolverInterface["resolve"]>();
+    const castingCreated = jest.fn<CastingEventsPublisherInterface["castingCreated"]>();
     let store: InMemoryCastingStore;
     let useCase: ProcessCastingEmailUseCase;
 
@@ -40,16 +44,17 @@ describe("ProcessCastingEmailUseCase", () => {
     beforeEach(() => {
         parse.mockReset();
         resolve.mockReset().mockResolvedValue({ brandName: "Rosso Prezioso" });
+        castingCreated.mockReset().mockResolvedValue();
         pdfContains(castingDraft());
         store = new InMemoryCastingStore([model], [agency]);
-        useCase = new ProcessCastingEmailUseCase({ parse }, { resolve }, store, new SilentLogger());
+        useCase = new ProcessCastingEmailUseCase({ parse }, { resolve }, store, { castingCreated }, new SilentLogger());
     });
 
     test("stores a new casting with its brand and times in the model's timezone", async () => {
         const result = await useCase.execute(incomingEmail());
 
         const [castingId] = store.castings.keys();
-        expect(result).toEqual([{ effect: "created", castingId, brand: "Rosso Prezioso" }]);
+        expect(result).toEqual([{ effect: CastingEffect.Created, castingId, brand: "Rosso Prezioso" }]);
         expect(storedCastings()).toEqual([
             {
                 modelId: model.id,
@@ -83,7 +88,7 @@ describe("ProcessCastingEmailUseCase", () => {
     });
 
     test("stores every casting of a day plan, numbering its slots and leaving the booker empty", async () => {
-        const row = { format: "day_plan", bookerName: null, builtAt: null } as const;
+        const row = { format: CastingFormat.DayPlan, bookerName: null, builtAt: null } as const;
         pdfContains(
             castingDraft({ ...row, client: "ACME", slots: [{ start: "09:00", end: "09:00" }] }),
             castingDraft({
@@ -113,6 +118,26 @@ describe("ProcessCastingEmailUseCase", () => {
         expect(store.castings.size).toBe(1);
     });
 
+    test("announces new castings only", async () => {
+        await useCase.execute(incomingEmail());
+        const [known] = store.castings.keys();
+        pdfContains(castingDraft({ client: "VELA" }), castingDraft());
+        await useCase.execute(incomingEmail({ messageId: "message-2" }));
+
+        const [, vela] = store.castings.keys();
+        expect(castingCreated.mock.calls).toEqual([[{ castingId: known }], [{ castingId: vela }]]);
+    });
+
+    test("announces the castings of a stored email again when that failed the first time", async () => {
+        castingCreated.mockRejectedValueOnce(new Error("RabbitMQ is down"));
+        await expect(useCase.execute(incomingEmail())).rejects.toThrow("RabbitMQ is down");
+        castingCreated.mockClear();
+
+        await expect(useCase.execute(incomingEmail())).resolves.toEqual([]);
+        const [castingId] = store.castings.keys();
+        expect(castingCreated.mock.calls).toEqual([[{ castingId }]]);
+    });
+
     test("recognises a second email about the same casting without asking for the brand again", async () => {
         await useCase.execute(incomingEmail());
         resolve.mockClear();
@@ -120,7 +145,7 @@ describe("ProcessCastingEmailUseCase", () => {
 
         const result = await useCase.execute(incomingEmail({ messageId: "message-2" }));
 
-        expect(result).toEqual([{ effect: "duplicate", castingId }]);
+        expect(result).toEqual([{ effect: CastingEffect.Duplicate, castingId }]);
         expect(resolve).not.toHaveBeenCalled();
         expect(store.castings.size).toBe(1);
         expect(store.emails).toHaveLength(2);
@@ -132,7 +157,7 @@ describe("ProcessCastingEmailUseCase", () => {
 
         const result = await useCase.execute(incomingEmail({ messageId: "message-2" }));
 
-        expect(result).toMatchObject([{ effect: "created" }, { effect: "duplicate" }]);
+        expect(result).toMatchObject([{ effect: CastingEffect.Created }, { effect: CastingEffect.Duplicate }]);
     });
 
     test("stores a casting listed twice in one PDF once", async () => {
@@ -143,9 +168,9 @@ describe("ProcessCastingEmailUseCase", () => {
         const [first, vela] = store.castings.keys();
         expect(store.castings.size).toBe(2);
         expect(result).toMatchObject([
-            { effect: "created", castingId: first },
-            { effect: "created", castingId: vela },
-            { effect: "duplicate", castingId: first },
+            { effect: CastingEffect.Created, castingId: first },
+            { effect: CastingEffect.Created, castingId: vela },
+            { effect: CastingEffect.Duplicate, castingId: first },
         ]);
         expect(resolve).toHaveBeenCalledTimes(2);
     });
@@ -165,8 +190,8 @@ describe("ProcessCastingEmailUseCase", () => {
         expect(store.emails).toHaveLength(0);
 
         await expect(useCase.execute(incomingEmail())).resolves.toMatchObject([
-            { effect: "created" },
-            { effect: "created" },
+            { effect: CastingEffect.Created },
+            { effect: CastingEffect.Created },
         ]);
         expect(store.castings.size).toBe(2);
     });
@@ -175,7 +200,7 @@ describe("ProcessCastingEmailUseCase", () => {
         "recognises the agency from the sender %j",
         async (fromAddress) => {
             await expect(useCase.execute(incomingEmail({ fromAddress }))).resolves.toMatchObject([
-                { effect: "created" },
+                { effect: CastingEffect.Created },
             ]);
         }
     );

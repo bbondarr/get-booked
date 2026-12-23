@@ -3,10 +3,11 @@ import { AnthropicBrandPhotoLabeller } from "../../../../../src/Infrastructure/S
 import { textMessage } from "../../../../support/anthropic/brandMessage.js";
 import { mockAnthropic } from "../../../../support/anthropic/mockAnthropic.js";
 import { SilentLogger } from "../../../../support/logging/SilentLogger.js";
+import { PhotoKind, PhotoSource } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 
 const candidates = [
-    { url: "a", foundOn: "product_page", preview: new Uint8Array([1]) },
-    { url: "b", foundOn: "campaign_page", preview: new Uint8Array([2]) },
+    { url: "a", foundOn: PhotoSource.ProductPage, preview: new Uint8Array([1]) },
+    { url: "b", foundOn: PhotoSource.CampaignPage, preview: new Uint8Array([2]) },
 ] as const;
 
 function setUp(message: Record<string, unknown>) {
@@ -25,8 +26,8 @@ describe("AnthropicBrandPhotoLabeller", () => {
         const { labeller, requests } = setUp(textMessage(JSON.stringify({ images })));
 
         await expect(labeller.label("Vela", candidates)).resolves.toEqual([
-            { url: "a", kind: "ecomm", personVisible: false },
-            { url: "b", kind: "campaign", personVisible: true },
+            { url: "a", kind: PhotoKind.Ecomm, personVisible: false },
+            { url: "b", kind: PhotoKind.Campaign, personVisible: true },
         ]);
         expect(requests[0]?.messages[0]?.content).toMatchObject([
             { type: "text", text: "Image 1 (product page):" },

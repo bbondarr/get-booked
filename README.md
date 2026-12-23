@@ -19,13 +19,16 @@ npm run seed            # create the agencies; safe to run again
 npm run dev:api         # or dev:poller, dev:worker, dev:bot
 ```
 
-Ingest a booking PDF (M1, until the Gmail poller exists). The model id is in the bot's log after sign-up (see below):
+Ingest a booking PDF (until the Gmail poller exists, M4). The model id is in the bot's log after sign-up (see below):
 
 ```bash
+npm run dev:worker    # keep it running; without it, emails wait in the queue
 npm run ingest -- samples/<file>.pdf --model <model id>
 ```
 
-`ingest` asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`), or pass `--skip-llm` to use the CLIENT as written.
+`ingest` only puts the PDF in the queue and prints its message id. The worker stores the castings, sends the cards and logs what happened.
+
+The worker asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`).
 
 Sign up through Telegram (M2). Create a bot with [@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`, then:
 
@@ -41,11 +44,13 @@ A new user presses Start and then:
 
 The bot then logs the model's id (`Model registered`), which `ingest` needs until Gmail is connected (M4). The address is only stored for now; reading the mailbox also needs the user's consent at Google, which comes with M4.
 
-Once a chat is connected, `ingest` also sends each new casting as a card. To send the card of a casting that has none yet: `npm run notify -- <casting id>`.
+Once a chat is connected, the worker sends each new casting as a card. To send the card of a casting that has none yet: `npm run notify -- <casting id>`.
 
 For failure alerts, send the bot `/chatid` in the admin chat and set the answer as `ADMIN_TELEGRAM_CHAT_ID`.
 
-Research a brand (M5, until the worker does it for each new casting):
+The worker also researches the brand of each new casting and sends the result as a reply to the card. This costs API credit for each new brand.
+
+Research one brand by hand:
 
 ```bash
 npm run research -- "<brand name>"   # --fresh ignores stored research
@@ -80,6 +85,19 @@ docker compose --profile app up --build
 | `worker` | N | Extraction, brand research, notifications |
 | `bot` | 1 | Telegram long polling: sign-up |
 
+## Queues (D43)
+
+| Queue | Message | Handled by |
+|---|---|---|
+| `process-casting-email` | `email.received` | `ProcessCastingEmail`, which publishes `casting.created` |
+| `notify-model` | `casting.created` | `NotifyModel`, which publishes `card.sent` |
+| `research-casting` | `casting.created` | `ResearchCasting`, which publishes `brand.researched` |
+| `notify-research` | `card.sent`, `brand.researched` | `NotifyResearch`: replies once both have happened |
+
+A failed message is tried again after 1, 5 and 30 minutes (`RETRY_DELAYS_SECONDS`), waiting in `<queue>.retry.<n>s`. After that, or at once when a retry cannot help (e.g. a PDF that is not a casting), it moves to `<queue>.dead` and the admin chat gets an alert. The reason is in the message's `x-error` header.
+
+Nothing empties the dead queues. Once the cause is fixed, run `ingest` (also for research) or `notify` again and delete the dead message in the RabbitMQ UI.
+
 ## Layout (D26)
 
 ```text
@@ -106,11 +124,11 @@ npm run build
 ```bash
 npm test                  # everything
 npm run test:unit         # no Docker needed
-npm run test:integration  # Postgres in a throwaway container, Claude mocked
-npm run test:e2e          # commands, api and bot as real processes; Claude and Telegram stubbed
+npm run test:integration  # Postgres and RabbitMQ in throwaway containers, Claude mocked
+npm run test:e2e          # commands, api, bot and worker as real processes; Claude and Telegram stubbed
 npm run test:coverage     # unit + integration
 npm run test:live         # TEMPORARY: samples/*.pdf through the real Claude API (costs credit)
 ```
 
-Integration and e2e tests need Docker running. They start their own Postgres and never use `.env`,
+Integration and e2e tests need Docker running. They start their own Postgres and RabbitMQ and never use `.env`,
 the dev database or the real Claude API (D32). To filter: `npm run test:unit -- brandName`.

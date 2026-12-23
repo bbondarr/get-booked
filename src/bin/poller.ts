@@ -1,10 +1,11 @@
 import { runProcess } from "../Infrastructure/IoC/adapters/runProcess.js";
+import { ProcessName } from "../Infrastructure/IoC/container.js";
 
 // Process `poller` (D6, D16): checks Gmail on an interval and publishes `email.received`.
 // Singleton: exactly one replica (D15).
 // TODO(SyncMailbox): call the SyncMailbox use case for every model on each tick.
 
-runProcess("poller", (container) => {
+runProcess(ProcessName.Poller, (container) => {
     const { logger, config } = container;
     const intervalMs = config.GMAIL_POLL_INTERVAL_SECONDS * 1000;
     let running = false;

@@ -1,13 +1,10 @@
-import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { Server } from "node:http";
+import { AddressInfo } from "node:net";
 import { afterEach, beforeEach, expect, jest, test } from "@jest/globals";
 import express from "express";
-import type { BrandResearchResult } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { BrandResearchResult } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { testResearchRoute } from "../../../../../src/Infrastructure/Entrypoints/Http/testResearchRoute.js";
-import {
-    researchPdf,
-    type PdfResearchDependencies,
-} from "../../../../../src/Infrastructure/IoC/adapters/researchPdf.js";
+import { researchPdf, PdfResearchDependencies } from "../../../../../src/Infrastructure/IoC/adapters/researchPdf.js";
 import { FashionBookingPdfParser } from "../../../../../src/Infrastructure/Sources/BookingPdf/FashionBookingPdfParser.js";
 import { brandResearch } from "../../../../support/brandData.js";
 import { SilentLogger } from "../../../../support/logging/SilentLogger.js";

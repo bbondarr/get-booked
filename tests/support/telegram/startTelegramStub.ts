@@ -1,5 +1,10 @@
-import { createServer, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer, ServerResponse } from "node:http";
+import { AddressInfo } from "node:net";
+
+export enum ChatType {
+    Private = "private",
+    Group = "group",
+}
 
 export interface TelegramCall {
     readonly method: string;
@@ -13,7 +18,7 @@ export interface TelegramStub {
     /** Messages the bot sent. */
     readonly sent: readonly Record<string, unknown>[];
     /** A message somebody writes to the bot. */
-    receive(message: { readonly chatId: number; readonly text: string; readonly chatType?: "private" | "group" }): void;
+    receive(message: { readonly chatId: number; readonly text: string; readonly chatType?: ChatType }): void;
     /** Somebody taps a button under one of the bot's messages. */
     press(button: { readonly chatId: number; readonly data: string }): void;
     /** Every following call of this method fails with this error; null lets it work again. */
@@ -90,7 +95,7 @@ export async function startTelegramStub(): Promise<TelegramStub> {
         url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
         calls,
         sent,
-        receive({ chatId, text, chatType = "private" }) {
+        receive({ chatId, text, chatType = ChatType.Private }) {
             const command = /^\/\S+/.exec(text)?.[0];
             deliver({
                 message: {
@@ -109,7 +114,12 @@ export async function startTelegramStub(): Promise<TelegramStub> {
                     id: "1",
                     chat_instance: "1",
                     from: { id: chatId, is_bot: false, first_name: "Someone" },
-                    message: { message_id: 1, date: 0, chat: { id: chatId, type: "private" }, text: "A question" },
+                    message: {
+                        message_id: 1,
+                        date: 0,
+                        chat: { id: chatId, type: ChatType.Private },
+                        text: "A question",
+                    },
                     data,
                 },
             });

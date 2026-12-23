@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test } from "@jest/globals";
-import type {
+import {
     CastingMatchKey,
     CastingStoreInterface,
 } from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
-import type {
-    Agency,
-    FashionModel,
-} from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { Agency, FashionModel } from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { incomingEmail, newCasting } from "../castingData.js";
 
 export interface CastingStoreHarness {
@@ -60,11 +57,11 @@ export function castingStoreContract(create: () => Promise<CastingStoreHarness>)
             await expect(store.findAgencyByEmailDomain("unknown.example")).resolves.toBeNull();
         });
 
-        test("remembers a stored email per model", async () => {
-            await storeOne();
-            await expect(store.hasSourceEmail(owner.modelId, "message-1")).resolves.toBe(true);
-            await expect(store.hasSourceEmail(owner.modelId, "message-2")).resolves.toBe(false);
-            await expect(store.hasSourceEmail(harness.models[1].id, "message-1")).resolves.toBe(false);
+        test("remembers a stored email and its castings per model", async () => {
+            const id = await storeOne();
+            await expect(store.findCastingsOfEmail(owner.modelId, "message-1")).resolves.toEqual([id]);
+            await expect(store.findCastingsOfEmail(owner.modelId, "message-2")).resolves.toBeNull();
+            await expect(store.findCastingsOfEmail(harness.models[1].id, "message-1")).resolves.toBeNull();
         });
 
         test("matches a stored casting on the whole key, ignoring client case", async () => {
@@ -116,13 +113,13 @@ export function castingStoreContract(create: () => Promise<CastingStoreHarness>)
                 ])
             ).rejects.toThrow();
             await expect(store.findMatchingCasting(key)).resolves.toBeNull();
-            await expect(store.hasSourceEmail(owner.modelId, "message-1")).resolves.toBe(false);
+            await expect(store.findCastingsOfEmail(owner.modelId, "message-1")).resolves.toBeNull();
         });
 
         test("remembers an email without new castings", async () => {
             const email = incomingEmail({ modelId: owner.modelId });
             await expect(store.recordEmail(email, [])).resolves.toEqual([]);
-            await expect(store.hasSourceEmail(owner.modelId, email.messageId)).resolves.toBe(true);
+            await expect(store.findCastingsOfEmail(owner.modelId, email.messageId)).resolves.toEqual([]);
         });
 
         test("rejects the same email twice", async () => {

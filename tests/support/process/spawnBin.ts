@@ -1,11 +1,19 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
-export type BinName = "api" | "bot" | "ingest" | "notify" | "research" | "seed";
+export enum BinName {
+    Api = "api",
+    Bot = "bot",
+    Ingest = "ingest",
+    Notify = "notify",
+    Research = "research",
+    Seed = "seed",
+    Worker = "worker",
+}
 
 /**
  * Starts src/bin/<name>.ts as its own process, like `npm run <name>`.

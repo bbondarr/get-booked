@@ -81,6 +81,8 @@ services:
   worker:
     <<: *app
     command: ["node", "dist/bin/worker.js"]
+    # Finishes the message in progress; a brand research takes up to about a minute and costs credit to repeat.
+    stop_grace_period: 2m
     depends_on:
       migrate: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }

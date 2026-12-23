@@ -1,5 +1,5 @@
 import { FASHION_TEMPLATE } from "../BookingPdf/fashionText.js";
-import type { Database } from "./createPrismaClient.js";
+import { Database } from "./createPrismaClient.js";
 
 // The agencies a model can choose from at sign-up (D41). To add one, add it here with the parser template
 // its PDFs use (D20) and run `npm run seed` again.

@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import type { MockReply } from "./mockAnthropic.js";
+import { AddressInfo } from "node:net";
+import { MockReply } from "./mockAnthropic.js";
 
 export interface ClaudeStub {
     /** Pass as ANTHROPIC_BASE_URL to the process under test. */

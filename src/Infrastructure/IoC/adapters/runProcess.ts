@@ -1,4 +1,4 @@
-import { createContainer, type Container, type ProcessName } from "../container.js";
+import { createContainer, Container, ProcessName } from "../container.js";
 
 // Shared runtime plumbing for every process (ts-entrypoints-008, D15):
 // build the container, start the adapter, stop cleanly on SIGTERM/SIGINT.

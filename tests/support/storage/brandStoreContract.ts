@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test } from "@jest/globals";
-import type { BrandStoreInterface } from "../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
+import { BrandStoreInterface } from "../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
 import { brandFacts, brandResearch } from "../brandData.js";
 
 /** Behaviour every BrandStoreInterface must have. `create` returns a store with one new brand called "Vela". */
