@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, test } from "@jest/globals";
 import sharp from "sharp";
 import { WebBrandSite } from "../../../../../src/Infrastructure/Sources/BrandSite/WebBrandSite.js";
 import { SilentLogger } from "../../../../support/logging/SilentLogger.js";
-import { fakeWeb, jpeg, type FakePage } from "../../../../support/web/fakeWeb.js";
+import { fakeWeb, jpeg, FakePage } from "../../../../support/web/fakeWeb.js";
+import { PhotoSource } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 
 // Real HTML parsing and image decoding; only the internet is replaced.
 
@@ -38,9 +39,9 @@ describe("collectPhotoCandidates", () => {
         const candidates = await brand.collectPhotoCandidates(SITE);
 
         expect(candidates.map(({ url, foundOn }) => [url, foundOn])).toEqual([
-            [`${SITE}/polo.jpg`, "product_page"],
-            [`${SITE}/summer.jpg`, "campaign_page"],
-            [`${SITE}/hero.jpg`, "campaign_page"],
+            [`${SITE}/polo.jpg`, PhotoSource.ProductPage],
+            [`${SITE}/summer.jpg`, PhotoSource.CampaignPage],
+            [`${SITE}/hero.jpg`, PhotoSource.CampaignPage],
         ]);
         await expect(sharp(candidates[0]?.preview).metadata()).resolves.toMatchObject({ format: "jpeg", width: 512 });
     });
@@ -52,7 +53,7 @@ describe("collectPhotoCandidates", () => {
             [`${SITE}/polo.jpg`]: large,
         });
         await expect(brand.collectPhotoCandidates(SITE)).resolves.toMatchObject([
-            { url: `${SITE}/polo.jpg`, foundOn: "product_page" },
+            { url: `${SITE}/polo.jpg`, foundOn: PhotoSource.ProductPage },
         ]);
     });
 

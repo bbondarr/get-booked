@@ -1,28 +1,30 @@
-import { InlineKeyboard, type Bot, type Context } from "grammy";
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { InlineKeyboard, Bot, Context } from "grammy";
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
 import {
     BLOCKED_MINUTES,
-    type RegisterModelInput,
-    type RegisterModelResult,
-    type RegisterModelStatus,
-    type SignUpAction,
+    RegisterModelInput,
+    RegisterModelResult,
+    RegisterModelStatus,
+    SignUpAction,
+    SignUpActionType,
 } from "../../../CleanCode/UseCases/RegisterModel/RegisterModelUseCase.js";
 import { toLoggableError } from "../../Sources/Telegram/createTelegramApi.js";
 
 // Telegram updates (D40, D41): maps messages and buttons to use case arguments and results to replies.
 
-const REGISTER_REPLIES: Record<RegisterModelStatus | "agency_needed", string> = {
-    closed: "Sign-up is closed at the moment.",
-    password_needed: "Hi! Please send me the password you were given.",
-    wrong_password: "That password is not right. Please try again.",
-    too_many_attempts: `Too many wrong passwords. Please try again in ${BLOCKED_MINUTES} minutes.`,
-    agency_needed: "Which agency are you with? Please choose from the list.",
-    no_agencies: "There are no agencies to choose from yet. Please try again later.",
-    gmail_needed: "What is your Gmail address? Use the one your agency sends castings to.",
-    invalid_gmail: "That is not a Gmail address. Please send it like this: name@gmail.com",
-    gmail_taken: "This Gmail address is already used by another model. Please send a different one.",
-    registered: "✅ You're signed up. New castings will arrive in this chat.",
-    already_registered: "✅ You're signed up. New castings will arrive in this chat.",
+const REGISTER_REPLIES: Record<RegisterModelStatus, string> = {
+    [RegisterModelStatus.Closed]: "Sign-up is closed at the moment.",
+    [RegisterModelStatus.PasswordNeeded]: "Hi! Please send me the password you were given.",
+    [RegisterModelStatus.WrongPassword]: "That password is not right. Please try again.",
+    [RegisterModelStatus.TooManyAttempts]: `Too many wrong passwords. Please try again in ${BLOCKED_MINUTES} minutes.`,
+    [RegisterModelStatus.AgencyNeeded]: "Which agency are you with? Please choose from the list.",
+    [RegisterModelStatus.NoAgencies]: "There are no agencies to choose from yet. Please try again later.",
+    [RegisterModelStatus.GmailNeeded]: "What is your Gmail address? Use the one your agency sends castings to.",
+    [RegisterModelStatus.InvalidGmail]: "That is not a Gmail address. Please send it like this: name@gmail.com",
+    [RegisterModelStatus.GmailTaken]:
+        "This Gmail address is already used by another model. Please send a different one.",
+    [RegisterModelStatus.Registered]: "✅ You're signed up. New castings will arrive in this chat.",
+    [RegisterModelStatus.AlreadyRegistered]: "✅ You're signed up. New castings will arrive in this chat.",
 };
 
 const AGENCY_BUTTON = /^agency:(.+)$/;
@@ -58,13 +60,13 @@ export function registerBotHandlers(bot: Bot, dependencies: BotDependencies): vo
     };
 
     // Private chats only: in a group, every member would see the model's castings.
-    bot.chatType("private").command("start", (context) => signUp(context, { type: "open" }));
+    bot.chatType("private").command("start", (context) => signUp(context, { type: SignUpActionType.Open }));
 
     // For setting ADMIN_TELEGRAM_CHAT_ID (D24); works in groups too.
     bot.command("chatid", (context) => context.reply(String(context.chat.id)));
 
     bot.chatType("private").callbackQuery(AGENCY_BUTTON, async (context) => {
-        await signUp(context, { type: "agency", agencyId: context.match[1] ?? "" });
+        await signUp(context, { type: SignUpActionType.Agency, agencyId: context.match[1] ?? "" });
 
         try {
             await context.answerCallbackQuery(); // Stops the button's loading animation.
@@ -76,7 +78,7 @@ export function registerBotHandlers(bot: Bot, dependencies: BotDependencies): vo
 
     // After the commands: any other text is the password or the Gmail address.
     bot.chatType("private").on("message:text", (context) =>
-        signUp(context, { type: "text", text: context.message.text })
+        signUp(context, { type: SignUpActionType.Text, text: context.message.text })
     );
 
     // Without this, grammY stops the bot on the first failing update.

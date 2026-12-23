@@ -22,6 +22,11 @@ export interface PublicWebClientOptions {
     readonly resolve?: (host: string) => Promise<readonly string[]>;
 }
 
+enum HttpMethod {
+    Get = "GET",
+    Head = "HEAD",
+}
+
 export class PublicWebClient {
     private readonly fetch: typeof fetch;
     private readonly resolve: (host: string) => Promise<readonly string[]>;
@@ -34,7 +39,7 @@ export class PublicWebClient {
 
     /** @throws on a non-2xx answer, a private address, too many bytes or a timeout. */
     async get(url: string, options: { readonly maxBytes: number }): Promise<WebResponse> {
-        const { response, url: finalUrl } = await this.request(url, "GET");
+        const { response, url: finalUrl } = await this.request(url, HttpMethod.Get);
 
         return {
             url: finalUrl,
@@ -45,10 +50,10 @@ export class PublicWebClient {
 
     /** @throws like `get`. */
     async head(url: string): Promise<void> {
-        await this.request(url, "HEAD");
+        await this.request(url, HttpMethod.Head);
     }
 
-    private async request(start: string, method: "GET" | "HEAD"): Promise<{ response: Response; url: string }> {
+    private async request(start: string, method: HttpMethod): Promise<{ response: Response; url: string }> {
         const signal = AbortSignal.timeout(TIMEOUT_MS);
         let url = new URL(start);
 

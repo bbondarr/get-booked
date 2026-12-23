@@ -1,9 +1,8 @@
 import { once } from "node:events";
-import { createServer } from "node:net";
-import type { AddressInfo } from "node:net";
+import { createServer, AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, test } from "@jest/globals";
-import { createTestDatabase, type TestDatabase } from "../support/database/createTestDatabase.js";
-import { spawnBin } from "../support/process/spawnBin.js";
+import { createTestDatabase, TestDatabase } from "../support/database/createTestDatabase.js";
+import { BinName, spawnBin } from "../support/process/spawnBin.js";
 
 let database: TestDatabase;
 
@@ -24,7 +23,7 @@ async function freePort(): Promise<number> {
 
 test("the api process starts, answers its probes and stops cleanly on SIGTERM", async () => {
     const port = await freePort();
-    const api = spawnBin("api", [], { DATABASE_URL: database.url, API_PORT: String(port) });
+    const api = spawnBin(BinName.Api, [], { DATABASE_URL: database.url, API_PORT: String(port) });
     const closed = once(api, "close");
 
     try {

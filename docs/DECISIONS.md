@@ -366,7 +366,7 @@ a brand summary and a few reference photos.
 - **Usage is logged per run** with an estimated cost (Haiku list prices + $0.01 per search).
 - **New dependencies:** `cheerio` (HTML), `sharp` (image size and previews).
 - **Checked against real sites without Claude (2026-12-22):** Liu Jo, Allbirds and PDPaola gave candidates; Marni answers 403 to anything but a browser, so such brands get facts without photos. Sites that add images with JavaScript have the same limit.
-- **Known gap:** two castings for one new brand at the same moment research it twice (a few cents). Decide with the M3 consumer, together with `castings.researchStatus`, which nothing updates yet.
+- **Known gap:** two castings for one new brand at the same moment research it twice (a few cents). Closed by D44 as long as one worker runs.
 
 ### D35 — Instagram through Apify, agency clients, concrete audience (2026-12-22)
 - **Why:** the first live run left Furla without photos (its site answers 403 to us) and without a follower count (search did not show one). The user called both blockers.
@@ -428,7 +428,7 @@ a brand summary and a few reference photos.
 
 ### D43 — M3 implementation choices (2026-12-23)
 - **Queues:** one topic exchange, `get-booked.events`, and one queue per step: `process-casting-email` and `notify-model`. Brand research (M5) adds its own queue for `casting.created` without touching the others.
-- **Only two messages so far:** `email.received` and `casting.created`. `casting.changed` is dropped, since changes never arrive by PDF (D29); `brand.researched` comes with M5.
+- **Only two messages at first** (D44 adds two): `email.received` and `casting.created`. `casting.changed` is dropped, since changes never arrive by PDF (D29); `brand.researched` comes with M5.
 - **`email.received` carries the whole email with its PDF** (base64), so nothing has to be stored before processing. M4 step 3 can publish without storing the email first. RabbitMQ 4 accepts up to 16 MB per message; the samples are far below that.
 - **Retries:** a failed message waits in a queue per delay (`<queue>.retry.60s`), and RabbitMQ moves it back when the time is up. The delay is in the name because RabbitMQ refuses to change it on an existing queue. After `RETRY_DELAYS_SECONDS` is changed, old retry queues can be deleted once empty.
 - **Permanent errors** are the business exceptions and messages that cannot be read; everything else is retried. A model that blocked the bot is therefore retried too, then dead-lettered.
@@ -436,8 +436,27 @@ a brand summary and a few reference photos.
 - **Known gap:** a message that is not valid JSON goes to the dead queue without an admin alert (only a log entry), because arnavmq rejects it before our code sees it. Our own publisher never sends one.
 - **One message per queue at a time** in each worker. More workers can process two emails about the same casting at the same moment and store it twice; run one worker until that matters.
 - **No bot token:** the worker leaves `notify-model` alone, so cards wait and are sent once a token is set.
-- **`ingest --skip-llm` became `SKIP_LLM`** for the worker, because `ingest` no longer calls the use case.
+- **`ingest --skip-llm` is gone** and nothing replaces it: the worker always needs Claude.
 - **Logs:** arnavmq's messages are logged without their details, which contain the whole email.
+
+### D44 — Research in the pipeline and its reply (2026-12-23)
+- **Flow:** `casting.created` → `ResearchCasting` → `brand.researched`. The reply (`NotifyResearch`) needs both the card and the research, and cached research can be faster than the card. So `NotifyModel` publishes `card.sent`, and the reply listens to both events: the first one finds the other part missing and does nothing. No waiting, no retries.
+- **Events carry only the casting id;** the state is on the casting: `researchStatus` is the outcome (`done` or `failed`), and the new column `researchMessageId` is the reply. A repeated event therefore sends nothing twice.
+- **An unknown brand is a result:** the model is told, the admin is not. Other errors are retried (D24); after the last retry the model is told and the admin gets an alert. With the default delays that is about 36 minutes after the card.
+- **When research works after all** (`ingest` again), the outcome changes, the old reply is forgotten and the model gets the result.
+- **Photos before the summary**, silently. They fail most often, and while nothing was sent a retry repeats nothing. If Telegram refuses the album (one bad photo is enough), the photos go one by one and the summary says which kind is missing. If the summary itself fails after the photos, a retry sends the photos again; accepted.
+- **Research cannot be switched off.** Nothing writes the database status `skipped` any more; an old casting that has it counts as not researched.
+- **Double research** of one new brand (D34) cannot happen with one worker, which handles one casting at a time.
+- **A use case may call another use case directly.** `ResearchCasting` takes `ResearchBrandUseCase` itself, with no interface in between. Interfaces are for what Infrastructure implements.
+- **Shutdown:** Compose gives the worker 2 minutes to finish, because repeating a research costs credit.
+
+### D45 — Enums instead of string unions (2026-12-23)
+- A fixed set of strings is a TypeScript `enum`, not a union such as `"sent" | "failed"`. The values are the strings used before, so stored research, queue names and command output did not change.
+- Tests keep plain strings for data from outside (Claude's answers, database values, command output, queue names in e2e), so that a changed enum value fails a test.
+
+### D46 — No `import type` (2026-12-23)
+- Types are imported like everything else: `import { X }`, never `import type { X }` or `import { type X }`. ESLint reports both, and `npm run lint -- --fix` corrects them.
+- `verbatimModuleSyntax` is off in `tsconfig.json`, because it demands the `type` keyword. TypeScript, tsx and Jest leave out imports that are only used as types, so nothing extra is loaded at runtime.
 
 ---
 

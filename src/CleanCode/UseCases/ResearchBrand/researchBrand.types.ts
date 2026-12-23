@@ -1,14 +1,22 @@
 // Records for ResearchBrand (D3, D14, D18, D21, D34).
 
+export enum FollowersSource {
+    /** Approximate, read from search results (D14). */
+    Search = "search",
+    Apify = "apify",
+}
+
 export interface InstagramFollowers {
     readonly count: number;
-    /** "search" = approximate, read from search results (D14). */
-    readonly source: "search" | "apify";
+    readonly source: FollowersSource;
     readonly asOf: Date;
 }
 
-/** `casting_agency` includes production companies: whoever books models for other companies (D30). */
-export type CompanyKind = "brand" | "casting_agency";
+export enum CompanyKind {
+    Brand = "brand",
+    /** Includes production companies: whoever books models for other companies (D30). */
+    CastingAgency = "casting_agency",
+}
 
 /** A consumer brand that a parent company owns and sells under. */
 export interface OwnBrand {
@@ -40,11 +48,18 @@ export interface BrandFacts {
 export const MAX_CAST_FOR = 6;
 export const MAX_OWN_BRANDS = 6;
 
-export type PhotoKind = "ecomm" | "campaign";
+export enum PhotoKind {
+    Ecomm = "ecomm",
+    Campaign = "campaign",
+    /** Neither; never shown to the model. */
+    Other = "other",
+}
+
+export type BrandPhotoKind = Exclude<PhotoKind, PhotoKind.Other>;
 
 export interface BrandPhoto {
     readonly url: string;
-    readonly kind: PhotoKind;
+    readonly kind: BrandPhotoKind;
     /** Set when the photo comes from one of the company's own brands (D38). */
     readonly ownBrand?: string;
 }
@@ -69,18 +84,24 @@ export interface InstagramProfile {
     readonly photoUrls: readonly string[];
 }
 
+export enum PhotoSource {
+    ProductPage = "product_page",
+    CampaignPage = "campaign_page",
+    Instagram = "instagram",
+}
+
 /** An image published by the brand that is large enough to send. */
 export interface PhotoCandidate {
     readonly url: string;
     /** Where it was found; a hint only. */
-    readonly foundOn: "product_page" | "campaign_page" | "instagram";
+    readonly foundOn: PhotoSource;
     /** Small JPEG for the vision check. */
     readonly preview: Uint8Array;
 }
 
 export interface PhotoLabel {
     readonly url: string;
-    readonly kind: PhotoKind | "other";
+    readonly kind: PhotoKind;
     readonly personVisible: boolean;
 }
 

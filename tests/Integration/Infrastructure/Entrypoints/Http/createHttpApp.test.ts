@@ -1,11 +1,8 @@
-import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { Server } from "node:http";
+import { AddressInfo } from "node:net";
 import { afterEach, expect, test } from "@jest/globals";
 import { createHttpApp } from "../../../../../src/Infrastructure/Entrypoints/Http/createHttpApp.js";
-import {
-    createPrismaClient,
-    type Database,
-} from "../../../../../src/Infrastructure/Sources/Storage/createPrismaClient.js";
+import { createPrismaClient, Database } from "../../../../../src/Infrastructure/Sources/Storage/createPrismaClient.js";
 import { createTestDatabase } from "../../../../support/database/createTestDatabase.js";
 
 const cleanups: (() => Promise<unknown>)[] = [];

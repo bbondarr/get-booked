@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test } from "@jest/globals";
-import type {
+import {
     CastingMatchKey,
     CastingStoreInterface,
 } from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
-import type {
-    Agency,
-    FashionModel,
-} from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { Agency, FashionModel } from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { incomingEmail, newCasting } from "../castingData.js";
 
 export interface CastingStoreHarness {

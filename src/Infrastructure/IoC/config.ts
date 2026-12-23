@@ -1,8 +1,15 @@
 import "dotenv/config";
 import { z } from "zod";
+import { LogLevel } from "../Sources/Logging/PinoLogger.js";
 
 // The only place that reads the environment (ts-usecase-009, D15).
 // Integration settings are optional until each integration is connected.
+
+export enum NodeEnv {
+    Development = "development",
+    Production = "production",
+    Test = "test",
+}
 
 const optional = z
     .string()
@@ -11,8 +18,8 @@ const optional = z
     .optional();
 
 const ConfigSchema = z.object({
-    NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-    LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
+    NODE_ENV: z.enum(NodeEnv).default(NodeEnv.Development),
+    LOG_LEVEL: z.enum(LogLevel).default(LogLevel.Info),
     API_PORT: z.coerce.number().int().positive().default(3000),
 
     DATABASE_URL: z.url(),
@@ -24,9 +31,6 @@ const ConfigSchema = z.object({
         .default("60,300,1800")
         .transform((value) => value.split(","))
         .pipe(z.array(z.string().transform(Number).pipe(z.number().int().positive()))),
-
-    /** Takes the CLIENT as the brand instead of asking Claude; for trying the pipeline without a key. */
-    SKIP_LLM: z.stringbool().default(false),
 
     GMAIL_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(30).default(180),
 

@@ -1,14 +1,16 @@
-import type { z } from "zod";
-import type { AdminAlertsInterface } from "../../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
+import { z } from "zod";
+import { AdminAlertsInterface } from "../../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
 import { isBusinessException } from "../../../CleanCode/Shared/Contract/exceptions.js";
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
-import type { QueueName } from "../../Messaging/topology.js";
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { QueueName } from "../../Messaging/topology.js";
 
 /** Maps the messages of one queue to a use case (ts-entrypoints-005). Knows nothing about retries. */
 export interface QueueConsumer<Message> {
     readonly queue: QueueName;
     readonly schema: z.ZodType<Message>;
     handle(message: Message): Promise<unknown>;
+    /** Runs before a message is given up, e.g. to tell the model. Can run more than once. */
+    onGivenUp?(message: Message): Promise<void>;
     /** What to tell the admin when a message is given up. */
     describeFailure(message: Message, error: unknown): { readonly step: string; readonly reference: string };
 }
@@ -63,6 +65,7 @@ export class QueueDispatcher<Message> {
 
         // Business exceptions are permanent: the same message would fail in the same way again.
         if (isBusinessException(error) || delaySeconds === undefined) {
+            await this.consumer.onGivenUp?.(message);
             await this.giveUp(body, failedAttempts, error, failure);
 
             return;

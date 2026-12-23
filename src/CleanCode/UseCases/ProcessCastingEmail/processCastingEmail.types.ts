@@ -6,10 +6,18 @@ export interface DraftSlot {
     readonly end: string;
 }
 
+/** Which PDF layout a casting came from. */
+export enum CastingFormat {
+    /** One casting. */
+    Booking = "booking",
+    /** Several castings. */
+    DayPlan = "day_plan",
+}
+
 /** One casting as a PDF states it, before any interpretation or storage (D7, D20, D29). */
 export interface CastingDraft {
-    /** Which PDF layout it came from: a booking PDF (one casting) or a day plan (several). Same data either way. */
-    readonly format: "booking" | "day_plan";
+    /** Same data either way. */
+    readonly format: CastingFormat;
     /** Name printed on the PDF. Kept for logging only, never matched on. */
     readonly modelNameOnPdf: string;
     /** null for day plans, which name no booker; shown as such. */
@@ -83,7 +91,12 @@ export interface NewCasting {
     readonly slots: readonly CastingSlot[];
 }
 
+export enum CastingEffect {
+    Created = "created",
+    Duplicate = "duplicate",
+}
+
 /** What happened to one casting in the PDF (D11, D29). Changes never arrive by PDF, so a match is a duplicate. */
 export type CastingOutcome =
-    | { readonly effect: "created"; readonly castingId: string; readonly brand: string }
-    | { readonly effect: "duplicate"; readonly castingId: string };
+    | { readonly effect: CastingEffect.Created; readonly castingId: string; readonly brand: string }
+    | { readonly effect: CastingEffect.Duplicate; readonly castingId: string };

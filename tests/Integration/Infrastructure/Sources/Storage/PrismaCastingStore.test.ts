@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "@jest/g
 import { PrismaCastingStore } from "../../../../../src/Infrastructure/Sources/Storage/PrismaCastingStore.js";
 import { toAgency, toFashionModel } from "../../../../../src/Infrastructure/Sources/Storage/mappers/castingMappers.js";
 import { incomingEmail, newCasting } from "../../../../support/castingData.js";
-import { createTestDatabase, type TestDatabase } from "../../../../support/database/createTestDatabase.js";
+import { createTestDatabase, TestDatabase } from "../../../../support/database/createTestDatabase.js";
 import { castingStoreContract } from "../../../../support/storage/castingStoreContract.js";
 
 let database: TestDatabase;

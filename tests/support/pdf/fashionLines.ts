@@ -7,8 +7,13 @@ const LETTERHEAD = [
     "17/12/2026 Pag. 1",
 ];
 
+export enum PdfTitle {
+    Request = "REQUEST",
+    Casting = "CASTING",
+}
+
 export interface BookingLinesInput {
-    readonly title?: "REQUEST" | "CASTING";
+    readonly title?: PdfTitle;
     readonly model?: string;
     readonly from?: string;
     readonly to?: string;
@@ -30,7 +35,7 @@ export function bookingLines(input: BookingLinesInput = {}): string[] {
 
     return [
         ...LETTERHEAD,
-        `${input.title ?? "REQUEST"} Agenzie e Modelle/i ${input.booker ?? "tina"}`,
+        `${input.title ?? PdfTitle.Request} Agenzie e Modelle/i ${input.booker ?? "tina"}`,
         `For ${input.model ?? "Test M."}`,
         "Date Time 1 Time 2",
         [`From: ${from}`, ...times.map(([start]) => `From: ${start}`), "UNCHECKED"].join(" "),

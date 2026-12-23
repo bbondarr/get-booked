@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createPrismaClient, type Database } from "../../../src/Infrastructure/Sources/Storage/createPrismaClient.js";
+import { createPrismaClient, Database } from "../../../src/Infrastructure/Sources/Storage/createPrismaClient.js";
 
 export interface TestDatabase {
     readonly url: string;

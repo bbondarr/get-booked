@@ -1,5 +1,6 @@
 import { calendarDate } from "../../../CleanCode/Shared/Domain/localTime.js";
-import type { CastingCard, CastingCardSlot } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
+import { CastingCard, CastingCardSlot } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
+import { escapeHtml, shorten } from "./html.js";
 
 // The casting card (D17, D19) in Telegram's HTML. English only (D25).
 
@@ -61,12 +62,4 @@ function formatPeople({ askFor, client, contact }: CastingCard): string {
     return [askFor && `Ask for ${askFor}`, `Client: ${client}`, isNew && `Contact: ${contact}`]
         .filter(Boolean)
         .join(" · ");
-}
-
-function shorten(text: string, maxLength: number): string {
-    return text.length <= maxLength ? text : `${text.slice(0, maxLength).trimEnd()}…`;
-}
-
-function escapeHtml(text: string): string {
-    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }

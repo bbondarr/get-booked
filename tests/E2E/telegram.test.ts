@@ -2,9 +2,10 @@ import { once } from "node:events";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "@jest/globals";
 import { PrismaCastingStore } from "../../src/Infrastructure/Sources/Storage/PrismaCastingStore.js";
 import { incomingEmail, newCasting } from "../support/castingData.js";
-import { createTestDatabase, type TestDatabase } from "../support/database/createTestDatabase.js";
-import { runBin, spawnBin } from "../support/process/spawnBin.js";
-import { startTelegramStub, type TelegramStub } from "../support/telegram/startTelegramStub.js";
+import { createTestDatabase, TestDatabase } from "../support/database/createTestDatabase.js";
+import { createTestBroker, TestBroker } from "../support/messaging/createTestBroker.js";
+import { BinName, runBin, spawnBin } from "../support/process/spawnBin.js";
+import { ChatType, startTelegramStub, TelegramStub } from "../support/telegram/startTelegramStub.js";
 import { waitFor } from "../support/waitFor.js";
 
 // Sign up through the real `bot` process, and `npm run notify` (M2). Telegram is a local stub.
@@ -13,25 +14,27 @@ const CHAT = 7_000_000_001;
 const ADMIN_CHAT = "-100200";
 
 let database: TestDatabase;
+let broker: TestBroker;
 let telegram: TelegramStub;
 let modelId: string;
 let agencyButton: string;
 let env: Record<string, string>;
 
 beforeAll(async () => {
-    database = await createTestDatabase();
+    [database, broker] = await Promise.all([createTestDatabase(), createTestBroker()]);
 });
 beforeEach(async () => {
     await database.clear();
     telegram = await startTelegramStub();
     env = {
         DATABASE_URL: database.url,
+        RABBITMQ_URL: broker.url,
         TELEGRAM_BOT_TOKEN: "123:test-token",
         TELEGRAM_API_URL: telegram.url,
         ADMIN_TELEGRAM_CHAT_ID: ADMIN_CHAT,
         BOT_PASSWORD: "open sesame",
     };
-    expect((await runBin("seed", [], env)).exitCode).toBe(0);
+    expect((await runBin(BinName.Seed, [], env)).exitCode).toBe(0);
     const { id: agencyId } = await database.db.agency.findFirstOrThrow();
     agencyButton = `agency:${agencyId}`;
     const model = { name: "Test Model", agencyId, gmailAddress: "test.model@gmail.com" };
@@ -40,14 +43,14 @@ beforeEach(async () => {
 afterEach(() => telegram.close());
 
 afterAll(async () => {
-    await database.close();
+    await Promise.all([database.close(), broker.close()]);
 });
 
 /** Runs the bot, lets it answer the messages and button taps one by one, stops it and returns its replies. */
 async function talkToBot(
     messages: (Parameters<TelegramStub["receive"]>[0] | Parameters<TelegramStub["press"]>[0])[]
 ): Promise<unknown[]> {
-    const bot = spawnBin("bot", [], env);
+    const bot = spawnBin(BinName.Bot, [], env);
     const closed = once(bot, "close");
     const before = telegram.sent.length;
 
@@ -124,10 +127,10 @@ describe("bot", () => {
     });
 
     test("ignores Start and a password sent in a group", async () => {
-        telegram.receive({ chatId: -5, text: "/start", chatType: "group" });
-        telegram.receive({ chatId: -5, text: "open sesame", chatType: "group" });
+        telegram.receive({ chatId: -5, text: "/start", chatType: ChatType.Group });
+        telegram.receive({ chatId: -5, text: "open sesame", chatType: ChatType.Group });
         // Updates are handled in order, so this reply shows that the earlier messages got none.
-        const replies = await talkToBot([{ chatId: -5, text: "/chatid", chatType: "group" }]);
+        const replies = await talkToBot([{ chatId: -5, text: "/chatid", chatType: ChatType.Group }]);
 
         expect(replies).toEqual(["-5"]);
         await expect(database.db.fashionModel.count({ where: { telegramChatId: null } })).resolves.toBe(1);
@@ -135,12 +138,12 @@ describe("bot", () => {
 
     test("stops with an error when another bot uses the same token", async () => {
         telegram.fail("getUpdates", { code: 409, description: "Conflict: terminated by other getUpdates request" });
-        const bot = spawnBin("bot", [], env);
+        const bot = spawnBin(BinName.Bot, [], env);
         expect(await once(bot, "close")).toEqual([1, null]);
     });
 
     test("stops cleanly while Telegram is unreachable", async () => {
-        const bot = spawnBin("bot", [], { ...env, TELEGRAM_API_URL: "http://127.0.0.1:1" });
+        const bot = spawnBin(BinName.Bot, [], { ...env, TELEGRAM_API_URL: "http://127.0.0.1:1" });
         const closed = once(bot, "close");
         let log = "";
         bot.stdout?.on("data", (chunk: Buffer) => (log += chunk.toString()));
@@ -158,11 +161,11 @@ describe("notify", () => {
         const [castingId = ""] = await store.recordEmail(incomingEmail({ modelId }), [
             newCasting({ modelId, agencyId }),
         ]);
-        await expect(runBin("notify", [castingId], env)).resolves.toMatchObject({ output: ["not_linked"] });
+        await expect(runBin(BinName.Notify, [castingId], env)).resolves.toMatchObject({ output: ["not_linked"] });
 
         await database.db.fashionModel.update({ where: { id: modelId }, data: { telegramChatId: BigInt(CHAT) } });
-        await expect(runBin("notify", [castingId], env)).resolves.toMatchObject({ output: ["sent"] });
-        await expect(runBin("notify", [castingId], env)).resolves.toMatchObject({ output: ["already_sent"] });
+        await expect(runBin(BinName.Notify, [castingId], env)).resolves.toMatchObject({ output: ["sent"] });
+        await expect(runBin(BinName.Notify, [castingId], env)).resolves.toMatchObject({ output: ["already_sent"] });
         expect(telegram.sent).toMatchObject([
             { chat_id: CHAT, text: expect.stringContaining("<b>Rosso Prezioso</b>") },
         ]);

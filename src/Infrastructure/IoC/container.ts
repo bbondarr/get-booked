@@ -1,15 +1,22 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { LoggerInterface } from "../../CleanCode/Shared/Contract/logger.contracts.js";
+import { LoggerInterface } from "../../CleanCode/Shared/Contract/logger.contracts.js";
 import { PinoLogger } from "../Sources/Logging/PinoLogger.js";
-import { createMessageBus, type MessageBus } from "../Sources/Messaging/createMessageBus.js";
+import { createMessageBus, MessageBus } from "../Sources/Messaging/createMessageBus.js";
 import { RabbitMqPublisher } from "../Sources/Messaging/RabbitMqPublisher.js";
-import { createPrismaClient, type Database } from "../Sources/Storage/createPrismaClient.js";
-import { loadConfig, type Config } from "./config.js";
+import { createPrismaClient, Database } from "../Sources/Storage/createPrismaClient.js";
+import { Config, loadConfig, NodeEnv } from "./config.js";
 
 // Composition root (ts-structure-001, D26): manual wiring, no DI container.
 // Technology clients are created lazily so each process only opens what it uses.
 
-export type ProcessName = "api" | "poller" | "worker" | "bot" | "cli";
+export enum ProcessName {
+    Api = "api",
+    Poller = "poller",
+    Worker = "worker",
+    Bot = "bot",
+    /** One-shot commands. */
+    Cli = "cli",
+}
 
 export interface Container {
     readonly config: Config;
@@ -27,7 +34,7 @@ export function createContainer(processName: ProcessName): Container {
     const config = loadConfig();
     const logger = PinoLogger.create({
         level: config.LOG_LEVEL,
-        pretty: config.NODE_ENV === "development",
+        pretty: config.NODE_ENV === NodeEnv.Development,
         process: processName,
     });
 

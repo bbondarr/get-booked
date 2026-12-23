@@ -85,7 +85,7 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 4. **Retries and dead-letter queues** (D24): 3 attempts with increasing delays, then DLQ; anything dead-lettered goes to the admin chat.
 5. **Worker wiring:** `worker` consumes `email.received` → ProcessCastingEmail, and `casting.created` → NotifyModel. The CLI now publishes instead of calling the use case.
 
-**Status (2026-12-23):** built (D43), on branch `m3-queues` (started from `m2-tg-bot`). Every point of "done when" is covered by e2e tests with a real RabbitMQ and stand-ins for Claude and Telegram. `casting.changed` was dropped (D29) and `brand.researched` comes with its publisher in M5. **Open:** a live run with the real bot and phone.
+**Status (2026-12-23):** built (D43), on branch `m3-queues` (started from `m2-tg-bot`). Every point of "done when" is covered by e2e tests with a real RabbitMQ and stand-ins for Claude and Telegram. `casting.changed` was dropped (D29) and `brand.researched` was added with M5 (D44). **Open:** a live run with the real bot and phone.
 
 **Done when:** `ingest` publishes, the worker processes, the card arrives. Stopping the worker mid-run and starting it again loses nothing. A forced failure retries 3 times, lands in the DLQ, and you get an admin alert.
 
@@ -119,7 +119,7 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 5. **Research reply** (D17): summary + `sendMediaGroup`, replying to the casting card; "couldn't research this brand" when it fails.
 6. **Cost check:** log tokens and searches per run, compare with the D4 estimate (~$0.05 on Haiku).
 
-**Status (2026-12-22):** started before M2–M4, on branch `m5-brand-research`; choices in D34 and D35. Built: steps 1, 3, 4 and the usage logging of step 6, runnable with `npm run research -- "<brand>"`. Step 2 is covered by the research call, no separate tool (D34). **Open:** a live run on real brands (answer and photo quality, real cost), the Telegram reply (step 5, needs M2) and starting research from `casting.created` (needs M3).
+**Status (2026-12-22):** started before M2–M4, on branch `m5-brand-research`; choices in D34 and D35. Built: steps 1, 3, 4 and the usage logging of step 6, runnable with `npm run research -- "<brand>"`. Step 2 is covered by the research call, no separate tool (D34). **2026-12-23, on branch `m3-queues`:** the worker starts the research from `casting.created`, and the reply (step 5) is built (D44). **Open:** a live run with real castings: answer and photo quality, whether Telegram can load the photos, real cost.
 
 **Done when:** a new casting gets a useful research reply for 4 of 5 brands you know, a repeat brand replies within seconds from the cache, and the Console shows costs close to the estimate.
 

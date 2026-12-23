@@ -1,5 +1,5 @@
 import arnavmqFactory from "arnavmq";
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
 
 // RabbitMQ client (D1). Wire formats and queues are in Infrastructure/Messaging (D22, D26);
 // CleanCode only sees business-level publisher contracts.

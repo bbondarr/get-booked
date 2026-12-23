@@ -1,21 +1,23 @@
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
-import type { CastingEventsPublisherInterface } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
-import type { IncomingCastingEmail } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { CardEventsPublisherInterface } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.contracts.js";
+import { CastingEventsPublisherInterface } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
+import { IncomingCastingEmail } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { ResearchEventsPublisherInterface } from "../../../CleanCode/UseCases/ResearchCasting/researchCasting.contracts.js";
 import {
-    CastingCreatedSchema,
+    CastingEventSchema,
     EmailReceivedSchema,
     toEmailReceivedMessage,
-    type CastingCreatedMessage,
+    CastingEventMessage,
 } from "../../Messaging/messages.js";
 import {
-    declareTopology,
     deadQueue,
+    declareTopology,
+    EventName,
     EVENTS_EXCHANGE,
+    QueueName,
     retryQueue,
-    type EventName,
-    type QueueName,
 } from "../../Messaging/topology.js";
-import type { MessageBus } from "./createMessageBus.js";
+import { MessageBus } from "./createMessageBus.js";
 
 type Connection = Awaited<ReturnType<MessageBus["connection"]["getConnection"]>>;
 type ConfirmChannel = Awaited<ReturnType<Connection["createConfirmChannel"]>>;
@@ -31,7 +33,9 @@ const MAX_ERROR_LENGTH = 1000;
  * Every method resolves only once RabbitMQ has confirmed the message. arnavmq's own `publish` does not wait for that,
  * so a message could be lost while its sender believes it was sent.
  */
-export class RabbitMqPublisher implements CastingEventsPublisherInterface {
+export class RabbitMqPublisher
+    implements CastingEventsPublisherInterface, CardEventsPublisherInterface, ResearchEventsPublisherInterface
+{
     private channel: Promise<ConfirmChannel> | undefined;
 
     constructor(
@@ -46,11 +50,19 @@ export class RabbitMqPublisher implements CastingEventsPublisherInterface {
     }
 
     async emailReceived(email: IncomingCastingEmail): Promise<void> {
-        await this.publishEvent("email.received", EmailReceivedSchema.parse(toEmailReceivedMessage(email)));
+        await this.publishEvent(EventName.EmailReceived, EmailReceivedSchema.parse(toEmailReceivedMessage(email)));
     }
 
-    async castingCreated(casting: CastingCreatedMessage): Promise<void> {
-        await this.publishEvent("casting.created", CastingCreatedSchema.parse(casting));
+    async castingCreated(casting: CastingEventMessage): Promise<void> {
+        await this.publishEvent(EventName.CastingCreated, CastingEventSchema.parse(casting));
+    }
+
+    async cardSent(casting: CastingEventMessage): Promise<void> {
+        await this.publishEvent(EventName.CardSent, CastingEventSchema.parse(casting));
+    }
+
+    async brandResearched(casting: CastingEventMessage): Promise<void> {
+        await this.publishEvent(EventName.BrandResearched, CastingEventSchema.parse(casting));
     }
 
     /** Puts a failed message back into its queue after a delay. */

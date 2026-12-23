@@ -1,8 +1,5 @@
-import type { BrandStoreInterface } from "../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
-import type {
-    BrandResearch,
-    ResearchedBrand,
-} from "../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { BrandStoreInterface } from "../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
+import { BrandResearch, ResearchedBrand } from "../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 
 /** Same guarantees as PrismaBrandStore (ts-storage-008); both run brandStoreContract. */
 export class InMemoryBrandStore implements BrandStoreInterface {

@@ -5,7 +5,7 @@ import { TelegramAdminAlerts } from "../../../../../src/Infrastructure/Sources/T
 import { TelegramCastingMessenger } from "../../../../../src/Infrastructure/Sources/Telegram/TelegramCastingMessenger.js";
 import { castingCard } from "../../../../support/castingCard.js";
 import { SilentLogger } from "../../../../support/logging/SilentLogger.js";
-import { startTelegramStub, type TelegramStub } from "../../../../support/telegram/startTelegramStub.js";
+import { startTelegramStub, TelegramStub } from "../../../../support/telegram/startTelegramStub.js";
 
 const TOKEN = "123:secret-token";
 

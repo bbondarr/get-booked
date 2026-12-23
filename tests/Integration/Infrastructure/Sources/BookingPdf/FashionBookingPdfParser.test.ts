@@ -3,6 +3,7 @@ import { UnrecognisedBookingDocumentException } from "../../../../../src/CleanCo
 import { FashionBookingPdfParser } from "../../../../../src/Infrastructure/Sources/BookingPdf/FashionBookingPdfParser.js";
 import { buildPdf } from "../../../../support/pdf/buildPdf.js";
 import { bookingLines, dayPlanLines } from "../../../../support/pdf/fashionLines.js";
+import { CastingFormat } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 
 // Real PDF bytes through pdf-parse; field rules are covered by the unit tests.
 
@@ -13,7 +14,7 @@ describe("FashionBookingPdfParser", () => {
         const pdf = buildPdf([bookingLines({ client: "LIU JO (EXELITE S.p.A.)", address: ["Città Prova 1"] })]);
         await expect(parser.parse(pdf)).resolves.toMatchObject({
             template: "fashionmodel-v1",
-            castings: [{ format: "booking", client: "LIU JO (EXELITE S.p.A.)", address: "Città Prova 1" }],
+            castings: [{ format: CastingFormat.Booking, client: "LIU JO (EXELITE S.p.A.)", address: "Città Prova 1" }],
         });
     });
 

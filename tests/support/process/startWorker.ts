@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { waitFor } from "../waitFor.js";
-import { spawnBin } from "./spawnBin.js";
+import { BinName, spawnBin } from "./spawnBin.js";
 
 export interface RunningWorker {
     /** Everything it logged so far. */
@@ -13,7 +13,7 @@ export interface RunningWorker {
 
 /** Runs the worker and waits until it consumes. */
 export async function startWorker(env: Record<string, string>): Promise<RunningWorker> {
-    const child = spawnBin("worker", [], env);
+    const child = spawnBin(BinName.Worker, [], env);
     const closed = once(child, "close") as Promise<[number | null]>;
     let output = "";
     child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));

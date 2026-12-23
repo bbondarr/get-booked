@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { RabbitMQContainer, type StartedRabbitMQContainer } from "@testcontainers/rabbitmq";
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { RabbitMQContainer, StartedRabbitMQContainer } from "@testcontainers/rabbitmq";
+import { PostgreSqlContainer, StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 
 // One throwaway Postgres per run. Migrations go into a template database that every test file copies
 // (createTestDatabase), so files can run in parallel. The dev database is never touched.

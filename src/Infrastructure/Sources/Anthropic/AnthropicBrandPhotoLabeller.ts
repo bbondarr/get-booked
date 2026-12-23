@@ -1,9 +1,13 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
-import type { BrandPhotoLabellerInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
-import type { PhotoCandidate, PhotoLabel } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { BrandPhotoLabellerInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
+import {
+    PhotoCandidate,
+    PhotoLabel,
+    PhotoKind,
+} from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { summariseUsage } from "./claudeUsage.js";
 
 // Vision check on a brand's photos (D18): Haiku labels each candidate, the use case picks.
@@ -14,7 +18,7 @@ const LabelsSchema = z.object({
     images: z.array(
         z.object({
             number: z.int(),
-            kind: z.enum(["ecomm", "campaign", "other"]),
+            kind: z.enum(PhotoKind),
             person_visible: z.boolean(),
         })
     ),

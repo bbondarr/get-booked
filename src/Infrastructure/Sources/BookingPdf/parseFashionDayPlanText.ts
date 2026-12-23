@@ -1,5 +1,6 @@
-import type {
+import {
     CastingDraft,
+    CastingFormat,
     DraftSlot,
 } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { failer, TITLE_WORD, toIsoDate, toIsoTime, toLines, withoutLetterhead } from "./fashionText.js";
@@ -89,7 +90,7 @@ function parseEntry(entry: readonly string[], modelNameOnPdf: string, fail: (rea
     const { address, note } = readPlaceAndNote(rest);
 
     return {
-        format: "day_plan",
+        format: CastingFormat.DayPlan,
         modelNameOnPdf,
         bookerName: null,
         dateFrom,
@@ -104,30 +105,35 @@ function parseEntry(entry: readonly string[], modelNameOnPdf: string, fail: (rea
     };
 }
 
+enum Section {
+    Place = "place",
+    Note = "note",
+}
+
 /** `Place: X` + following lines until `Note:`; `Note: Y` + following lines. */
 function readPlaceAndNote(lines: readonly string[]): { address: string; note: string | null } {
     const place: string[] = [];
     const note: string[] = [];
-    let current: "place" | "note" | null = null;
+    let current: Section | null = null;
 
     for (const line of lines) {
         if (line.startsWith("Place:")) {
-            current = "place";
+            current = Section.Place;
             const value = line.slice("Place:".length).trim();
 
             if (value) {
                 place.push(value);
             }
         } else if (line.startsWith("Note:")) {
-            current = "note";
+            current = Section.Note;
             const value = line.slice("Note:".length).trim();
 
             if (value) {
                 note.push(value);
             }
-        } else if (current === "place") {
+        } else if (current === Section.Place) {
             place.push(line);
-        } else if (current === "note") {
+        } else if (current === Section.Note) {
             note.push(line);
         }
     }

@@ -2,11 +2,12 @@ import { registerBotHandlers } from "../Infrastructure/Entrypoints/Bot/registerB
 import { runProcess } from "../Infrastructure/IoC/adapters/runProcess.js";
 import { createRegisterModel, telegramSettings } from "../Infrastructure/IoC/useCases.js";
 import { createBot, toLoggableError } from "../Infrastructure/Sources/Telegram/createTelegramApi.js";
+import { ProcessName } from "../Infrastructure/IoC/container.js";
 
 // Process `bot` (D12, D16): Telegram long polling for sign-up (D40, D41).
 // Singleton: exactly one replica, two getUpdates consumers conflict (D15).
 
-runProcess("bot", (container) => {
+runProcess(ProcessName.Bot, (container) => {
     const { logger } = container;
     const settings = telegramSettings(container);
 

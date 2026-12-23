@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type {
+import {
     CastingMatchKey,
     CastingStoreInterface,
 } from "../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
-import type {
+import {
     Agency,
     FashionModel,
     IncomingCastingEmail,

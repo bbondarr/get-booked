@@ -1,5 +1,6 @@
-import type {
+import {
     CastingDraft,
+    CastingFormat,
     IncomingCastingEmail,
     NewCasting,
 } from "../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
@@ -8,7 +9,7 @@ import type {
 
 export function castingDraft(overrides: Partial<CastingDraft> = {}): CastingDraft {
     return {
-        format: "booking",
+        format: CastingFormat.Booking,
         modelNameOnPdf: "Test M.",
         bookerName: "tina",
         dateFrom: "2026-12-21",

@@ -1,6 +1,6 @@
-import type { Api } from "grammy";
-import type { AdminAlert, AdminAlertsInterface } from "../../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { Api } from "grammy";
+import { AdminAlert, AdminAlertsInterface } from "../../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
 import { toLoggableError } from "./createTelegramApi.js";
 
 /** Telegram allows 4096 characters per message; database errors can be longer. */

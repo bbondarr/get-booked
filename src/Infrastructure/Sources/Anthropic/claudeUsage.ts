@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 
 // Cost check for brand research (D4, M5): what one step used, for the logs.
 // Haiku 5.5 list prices, checked 2026-12-22. An estimate; the Console is the truth.

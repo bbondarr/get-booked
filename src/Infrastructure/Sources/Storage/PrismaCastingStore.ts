@@ -1,16 +1,16 @@
-import type {
+import {
     CastingMatchKey,
     CastingStoreInterface,
 } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
-import type {
+import {
     Agency,
     FashionModel,
     IncomingCastingEmail,
     NewCasting,
 } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { calendarDate } from "../../../CleanCode/Shared/Domain/localTime.js";
-import type { Database } from "./createPrismaClient.js";
-import type { Prisma } from "./generated/prisma/client.js";
+import { Database } from "./createPrismaClient.js";
+import { Prisma } from "./generated/prisma/client.js";
 import { isUuid } from "./isUuid.js";
 import { toAgency, toFashionModel } from "./mappers/castingMappers.js";
 

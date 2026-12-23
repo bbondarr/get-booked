@@ -1,7 +1,7 @@
-import type { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
+import { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
 import { normalizeBrandName } from "../../Shared/Domain/brandName.js";
 import { localToInstant } from "../../Shared/Domain/localTime.js";
-import type {
+import {
     BookingDocumentParserInterface,
     BrandResolverInterface,
     CastingEventsPublisherInterface,
@@ -12,8 +12,9 @@ import {
     UnknownAgencyException,
     UnrecognisedBookingDocumentException,
 } from "./processCastingEmail.exceptions.js";
-import type {
+import {
     CastingDraft,
+    CastingEffect,
     CastingOutcome,
     CastingSlot,
     FashionModel,
@@ -34,7 +35,7 @@ export class ProcessCastingEmailUseCase {
         private readonly parser: BookingDocumentParserInterface,
         private readonly brandResolver: BrandResolverInterface,
         private readonly store: CastingStoreInterface,
-        private readonly events: CastingEventsPublisherInterface,
+        private readonly publisher: CastingEventsPublisherInterface,
         private readonly logger: LoggerInterface
     ) {}
 
@@ -87,7 +88,7 @@ export class ProcessCastingEmailUseCase {
             const repeated = newByKey.get(keyInPdf);
 
             if (repeated !== undefined) {
-                outcomes.push((newIds) => ({ effect: "duplicate", castingId: newIds[repeated] ?? "" }));
+                outcomes.push((newIds) => ({ effect: CastingEffect.Duplicate, castingId: newIds[repeated] ?? "" }));
                 continue;
             }
 
@@ -102,7 +103,7 @@ export class ProcessCastingEmailUseCase {
                 : null;
 
             if (existingId) {
-                outcomes.push(() => ({ effect: "duplicate", castingId: existingId }));
+                outcomes.push(() => ({ effect: CastingEffect.Duplicate, castingId: existingId }));
                 continue;
             }
 
@@ -111,7 +112,7 @@ export class ProcessCastingEmailUseCase {
             newCastings.push(casting);
             newByKey.set(keyInPdf, index);
             outcomes.push((newIds) => ({
-                effect: "created",
+                effect: CastingEffect.Created,
                 castingId: newIds[index] ?? "",
                 brand: casting.brand.name,
             }));
@@ -122,8 +123,8 @@ export class ProcessCastingEmailUseCase {
         const castings = outcomes.map((outcome) => outcome(newIds));
 
         logger.info("Email processed", {
-            created: castings.filter((c) => c.effect === "created").length,
-            duplicates: castings.filter((c) => c.effect === "duplicate").length,
+            created: castings.filter((c) => c.effect === CastingEffect.Created).length,
+            duplicates: castings.filter((c) => c.effect === CastingEffect.Duplicate).length,
         });
 
         await this.announce(newIds);
@@ -133,7 +134,7 @@ export class ProcessCastingEmailUseCase {
 
     private async announce(castingIds: readonly string[]): Promise<void> {
         for (const castingId of castingIds) {
-            await this.events.castingCreated({ castingId });
+            await this.publisher.castingCreated({ castingId });
         }
     }
 

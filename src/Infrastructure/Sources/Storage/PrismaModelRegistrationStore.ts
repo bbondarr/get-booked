@@ -1,9 +1,9 @@
-import type {
+import {
     AgencyOption,
     ModelRegistrationStoreInterface,
     SignUp,
 } from "../../../CleanCode/UseCases/RegisterModel/registerModel.contracts.js";
-import type { Database } from "./createPrismaClient.js";
+import { Database } from "./createPrismaClient.js";
 
 /** Sign-up in the bot (D40, D41). */
 export class PrismaModelRegistrationStore implements ModelRegistrationStoreInterface {

@@ -1,8 +1,8 @@
-import { QueueDispatcher, type QueueConsumer } from "../../Entrypoints/Consumer/QueueDispatcher.js";
+import { QueueDispatcher, QueueConsumer } from "../../Entrypoints/Consumer/QueueDispatcher.js";
 import { queueOptions } from "../../Messaging/topology.js";
 import { PREFETCH } from "../../Sources/Messaging/createMessageBus.js";
 import { FAILED_ATTEMPTS_HEADER } from "../../Sources/Messaging/RabbitMqPublisher.js";
-import type { Container } from "../container.js";
+import { Container } from "../container.js";
 import { createAdminAlerts } from "../useCases.js";
 
 /** Starts consuming a queue. The queues must exist: call `publisher().prepare()` first. */

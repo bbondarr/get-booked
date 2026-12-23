@@ -1,15 +1,20 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, jest, test } from "@jest/globals";
-import type { IncomingCastingEmail } from "../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import {
+    CastingEffect,
+    IncomingCastingEmail,
+} from "../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { createProcessCastingEmail } from "../../../../src/Infrastructure/IoC/useCases.js";
-import type { RabbitMqPublisher } from "../../../../src/Infrastructure/Sources/Messaging/RabbitMqPublisher.js";
+import { RabbitMqPublisher } from "../../../../src/Infrastructure/Sources/Messaging/RabbitMqPublisher.js";
 import { seedAgencies } from "../../../../src/Infrastructure/Sources/Storage/seedAgencies.js";
 import { brandMessage } from "../../../support/anthropic/brandMessage.js";
-import { mockAnthropic, type MockReply } from "../../../support/anthropic/mockAnthropic.js";
+import { mockAnthropic, MockReply } from "../../../support/anthropic/mockAnthropic.js";
 import { incomingEmail } from "../../../support/castingData.js";
-import { createTestDatabase, type TestDatabase } from "../../../support/database/createTestDatabase.js";
+import { createTestDatabase, TestDatabase } from "../../../support/database/createTestDatabase.js";
 import { SilentLogger } from "../../../support/logging/SilentLogger.js";
 import { buildPdf } from "../../../support/pdf/buildPdf.js";
 import { bookingLines, dayPlanLines } from "../../../support/pdf/fashionLines.js";
+import { LogLevel } from "../../../../src/Infrastructure/Sources/Logging/PinoLogger.js";
+import { NodeEnv } from "../../../../src/Infrastructure/IoC/config.js";
 
 // The use case as the composition root wires it: real PDF parser, Postgres and Anthropic SDK; only Claude's HTTP is mocked.
 
@@ -32,14 +37,13 @@ function setUp(reply: () => MockReply = () => ({ body: brandMessage("Rosso Prezi
     const publisher = { castingCreated } as unknown as RabbitMqPublisher;
     const useCase = createProcessCastingEmail({
         config: {
-            NODE_ENV: "test",
-            LOG_LEVEL: "fatal",
+            NODE_ENV: NodeEnv.Test,
+            LOG_LEVEL: LogLevel.Fatal,
             API_PORT: 3000,
             DATABASE_URL: database.url,
             RABBITMQ_URL: "amqp://unused.invalid",
             GMAIL_POLL_INTERVAL_SECONDS: 180,
             RETRY_DELAYS_SECONDS: [1],
-            SKIP_LLM: false,
             TELEGRAM_API_URL: "http://unused.invalid",
         },
         logger: new SilentLogger(),
@@ -63,7 +67,7 @@ describe("ProcessCastingEmail with mocked Claude", () => {
         const { useCase, requests } = setUp();
 
         await expect(useCase.execute(email(bookingLines()))).resolves.toMatchObject([
-            { effect: "created", brand: "Rosso Prezioso" },
+            { effect: CastingEffect.Created, brand: "Rosso Prezioso" },
         ]);
 
         expect(requests).toHaveLength(1);
@@ -99,7 +103,7 @@ describe("ProcessCastingEmail with mocked Claude", () => {
         const booking = bookingLines({ from: "13/11/2026", times: [["10:30", "12:45"]], client: "Vela" });
         const result = await useCase.execute(email(booking, "message-2"));
 
-        expect(result).toMatchObject([{ effect: "duplicate" }]);
+        expect(result).toMatchObject([{ effect: CastingEffect.Duplicate }]);
         expect(requests).toHaveLength(0);
         await expect(database.db.casting.count()).resolves.toBe(2);
     });

@@ -1,6 +1,6 @@
-import type { NotificationStoreInterface } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.contracts.js";
-import type { CastingNotification } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
-import type { Database } from "./createPrismaClient.js";
+import { NotificationStoreInterface } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.contracts.js";
+import { CastingNotification } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
+import { Database } from "./createPrismaClient.js";
 import { isUuid } from "./isUuid.js";
 
 export class PrismaNotificationStore implements NotificationStoreInterface {

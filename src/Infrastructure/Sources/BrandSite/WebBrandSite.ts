@@ -1,9 +1,9 @@
 import sharp from "sharp";
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
-import type { BrandImagesInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
-import type { PhotoCandidate } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { BrandImagesInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
+import { PhotoCandidate, PhotoSource } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { extractImages, extractLinks, extractShopifyImages } from "./pageContent.js";
-import type { PublicWebClient } from "./PublicWebClient.js";
+import { PublicWebClient } from "./PublicWebClient.js";
 
 // Photo candidates from a brand's own site (D18, D34): product pages for ecomm, campaign pages and the
 // homepage for campaign. Plain HTTP, so images that a page adds with JavaScript are not seen.
@@ -44,8 +44,8 @@ export class WebBrandSite implements BrandImagesInterface {
 
         const seen = new Set<string>();
         const candidates = [
-            ...(await this.loadCandidates(productImages, "product_page", seen)),
-            ...(await this.loadCandidates(campaignImages, "campaign_page", seen)),
+            ...(await this.loadCandidates(productImages, PhotoSource.ProductPage, seen)),
+            ...(await this.loadCandidates(campaignImages, PhotoSource.CampaignPage, seen)),
         ];
         this.logger.info("Photo candidates collected", {
             website: home.url,

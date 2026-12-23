@@ -1,9 +1,9 @@
 import { describe, expect, test } from "@jest/globals";
-import type { BrandFacts } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { BrandFacts, CompanyKind } from "../../../../../src/CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { AnthropicBrandResearcher } from "../../../../../src/Infrastructure/Sources/Anthropic/AnthropicBrandResearcher.js";
 import { brandFacts, extractedFacts } from "../../../../support/brandData.js";
 import { textMessage } from "../../../../support/anthropic/brandMessage.js";
-import { mockAnthropic, type MockReply } from "../../../../support/anthropic/mockAnthropic.js";
+import { mockAnthropic, MockReply } from "../../../../support/anthropic/mockAnthropic.js";
 import { SilentLogger } from "../../../../support/logging/SilentLogger.js";
 
 // The real SDK against mocked HTTP, like AnthropicBrandResolver.test.ts.
@@ -96,7 +96,7 @@ describe("AnthropicBrandResearcher", () => {
         ],
         [
             { company_kind: "casting_agency", casts_for: ["A", " B ", "", "A", "C", "D", "E", "F", "G"] },
-            { companyKind: "casting_agency", castsFor: ["A", "B", "C", "D", "E", "F"] },
+            { companyKind: CompanyKind.CastingAgency, castsFor: ["A", "B", "C", "D", "E", "F"] },
         ],
     ])("cleans %j", async (answer, expected) => {
         const { researcher } = setUp(notes, facts(answer));

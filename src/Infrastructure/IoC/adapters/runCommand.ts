@@ -1,10 +1,10 @@
 import { isBusinessException } from "../../../CleanCode/Shared/Contract/exceptions.js";
-import { createContainer, type Container } from "../container.js";
+import { Container, createContainer, ProcessName } from "../container.js";
 
 // One-shot CLI commands (seed, ingest): build the container, run, close, set the exit code.
 
 export function runCommand(name: string, command: (container: Container) => Promise<void>): void {
-    const container = createContainer("cli");
+    const container = createContainer(ProcessName.Cli);
     const logger = container.logger.withContext({ command: name });
 
     command(container)

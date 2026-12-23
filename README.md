@@ -28,7 +28,7 @@ npm run ingest -- samples/<file>.pdf --model <model id>
 
 `ingest` only puts the PDF in the queue and prints its message id. The worker stores the castings, sends the cards and logs what happened.
 
-The worker asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`), or set `SKIP_LLM=true` to use the CLIENT as written.
+The worker asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`).
 
 Sign up through Telegram (M2). Create a bot with [@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`, then:
 
@@ -48,7 +48,9 @@ Once a chat is connected, the worker sends each new casting as a card. To send t
 
 For failure alerts, send the bot `/chatid` in the admin chat and set the answer as `ADMIN_TELEGRAM_CHAT_ID`.
 
-Research a brand (M5, until the worker does it for each new casting):
+The worker also researches the brand of each new casting and sends the result as a reply to the card. This costs API credit for each new brand.
+
+Research one brand by hand:
 
 ```bash
 npm run research -- "<brand name>"   # --fresh ignores stored research
@@ -88,11 +90,13 @@ docker compose --profile app up --build
 | Queue | Message | Handled by |
 |---|---|---|
 | `process-casting-email` | `email.received` | `ProcessCastingEmail`, which publishes `casting.created` |
-| `notify-model` | `casting.created` | `NotifyModel` |
+| `notify-model` | `casting.created` | `NotifyModel`, which publishes `card.sent` |
+| `research-casting` | `casting.created` | `ResearchCasting`, which publishes `brand.researched` |
+| `notify-research` | `card.sent`, `brand.researched` | `NotifyResearch`: replies once both have happened |
 
 A failed message is tried again after 1, 5 and 30 minutes (`RETRY_DELAYS_SECONDS`), waiting in `<queue>.retry.<n>s`. After that, or at once when a retry cannot help (e.g. a PDF that is not a casting), it moves to `<queue>.dead` and the admin chat gets an alert. The reason is in the message's `x-error` header.
 
-Nothing empties the dead queues. Once the cause is fixed, run `ingest` or `notify` again and delete the dead message in the RabbitMQ UI.
+Nothing empties the dead queues. Once the cause is fixed, run `ingest` (also for research) or `notify` again and delete the dead message in the RabbitMQ UI.
 
 ## Layout (D26)
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { IncomingCastingEmail } from "../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
+import { IncomingCastingEmail } from "../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 
 // Wire formats of the queue messages (D22, D26), shared by the publisher (Sources) and the consumers (Entrypoints).
 // Both sides validate. Messages can wait in a queue across a deploy: only add optional fields.
@@ -15,10 +15,11 @@ export const EmailReceivedSchema = z.object({
     pdf: z.object({ filename: z.string(), base64: z.base64() }),
 });
 
-export const CastingCreatedSchema = z.object({ castingId: z.uuid() });
+/** `casting.created`, `card.sent` and `brand.researched` only say which casting; the rest is in the database. */
+export const CastingEventSchema = z.object({ castingId: z.uuid() });
 
 export type EmailReceivedMessage = z.infer<typeof EmailReceivedSchema>;
-export type CastingCreatedMessage = z.infer<typeof CastingCreatedSchema>;
+export type CastingEventMessage = z.infer<typeof CastingEventSchema>;
 
 export function toEmailReceivedMessage(email: IncomingCastingEmail): EmailReceivedMessage {
     return {

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { InstagramProfilesInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
+import { InstagramProfilesInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
 import { InstagramUnavailableError } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.exceptions.js";
-import type { InstagramProfile } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { InstagramProfile } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 
 // Exact followers and latest posts of a public account, through Apify's own Instagram Profile Scraper (D14, D35).
 // About $0.0026 per profile on the free plan (checked 2026-12-22).

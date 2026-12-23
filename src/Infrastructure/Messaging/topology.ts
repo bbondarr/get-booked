@@ -1,5 +1,5 @@
 // Exchange and queues (D16, D24, D43). An event goes to the exchange, which copies it to the queue of every step
-// that wants it, so a new step (e.g. brand research) only adds a queue here.
+// that wants it, so a new step only adds a queue here.
 //
 //   <queue>             waiting to be processed
 //   <queue>.retry.<n>s  failed, waiting n seconds; RabbitMQ then moves the message back to <queue>
@@ -7,13 +7,27 @@
 
 export const EVENTS_EXCHANGE = "get-booked.events";
 
-export const QUEUES = {
-    processCastingEmail: { name: "process-casting-email", event: "email.received" },
-    notifyModel: { name: "notify-model", event: "casting.created" },
-} as const;
+export enum QueueName {
+    ProcessCastingEmail = "process-casting-email",
+    NotifyModel = "notify-model",
+    ResearchCasting = "research-casting",
+    NotifyResearch = "notify-research",
+}
 
-export type QueueName = (typeof QUEUES)[keyof typeof QUEUES]["name"];
-export type EventName = (typeof QUEUES)[keyof typeof QUEUES]["event"];
+export enum EventName {
+    EmailReceived = "email.received",
+    CastingCreated = "casting.created",
+    CardSent = "card.sent",
+    BrandResearched = "brand.researched",
+}
+
+const QUEUE_EVENTS: Readonly<Record<QueueName, readonly EventName[]>> = {
+    [QueueName.ProcessCastingEmail]: [EventName.EmailReceived],
+    [QueueName.NotifyModel]: [EventName.CastingCreated],
+    [QueueName.ResearchCasting]: [EventName.CastingCreated],
+    /** Two events: the reply needs both the card and the research, and either can come first (D44). */
+    [QueueName.NotifyResearch]: [EventName.CardSent, EventName.BrandResearched],
+};
 
 export const deadQueue = (queue: QueueName): string => `${queue}.dead`;
 
@@ -41,7 +55,7 @@ interface TopologyChannel {
 export async function declareTopology(channel: TopologyChannel, retryDelaysSeconds: readonly number[]): Promise<void> {
     await channel.assertExchange(EVENTS_EXCHANGE, "topic", { durable: true });
 
-    for (const { name, event } of Object.values(QUEUES)) {
+    for (const name of Object.values(QueueName)) {
         await channel.assertQueue(deadQueue(name), { durable: true });
         await channel.assertQueue(name, queueOptions(name));
 
@@ -54,6 +68,8 @@ export async function declareTopology(channel: TopologyChannel, retryDelaysSecon
             });
         }
 
-        await channel.bindQueue(name, EVENTS_EXCHANGE, event);
+        for (const event of QUEUE_EVENTS[name]) {
+            await channel.bindQueue(name, EVENTS_EXCHANGE, event);
+        }
     }
 }

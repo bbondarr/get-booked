@@ -1,12 +1,14 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
-import type { BrandResearcherInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
+import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { BrandResearcherInterface } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.contracts.js";
 import {
+    BrandFacts,
+    CompanyKind,
+    FollowersSource,
     MAX_CAST_FOR,
     MAX_OWN_BRANDS,
-    type BrandFacts,
 } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { summariseUsage } from "./claudeUsage.js";
 
@@ -54,9 +56,7 @@ const EXTRACT_PROMPT = `Turn research notes about a company into JSON. Use only 
 
 const FactsSchema = z.object({
     identified: z.boolean().describe("false when the notes could not tell which company is meant"),
-    company_kind: z
-        .enum(["brand", "casting_agency"])
-        .describe("casting_agency also for a casting director or production company"),
+    company_kind: z.enum(CompanyKind).describe("casting_agency also for a casting director or production company"),
     casts_for: z
         .array(z.string())
         .describe("Brands a casting agency has cast for, best known first; empty for a brand"),
@@ -155,7 +155,7 @@ export class AnthropicBrandResearcher implements BrandResearcherInterface {
 
         const now = this.now();
         const { founded_year: year, instagram_followers: followers } = facts;
-        const isAgency = facts.company_kind === "casting_agency";
+        const isAgency = facts.company_kind === CompanyKind.CastingAgency;
         const castsFor = new Set(facts.casts_for.map((name) => name.trim()).filter((name) => name !== ""));
 
         return {
@@ -174,7 +174,9 @@ export class AnthropicBrandResearcher implements BrandResearcherInterface {
             website: webUrlOrNull(facts.website),
             instagramHandle: handleOrNull(facts.instagram_handle),
             instagramFollowers:
-                followers !== null && followers > 0 ? { count: followers, source: "search", asOf: now } : null,
+                followers !== null && followers > 0
+                    ? { count: followers, source: FollowersSource.Search, asOf: now }
+                    : null,
         };
     }
 }

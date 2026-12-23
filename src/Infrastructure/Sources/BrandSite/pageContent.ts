@@ -1,4 +1,4 @@
-import { load, type CheerioAPI } from "cheerio";
+import { load, CheerioAPI } from "cheerio";
 import { z } from "zod";
 
 // What a brand's pages offer (D18): images in page order, and links to product and campaign pages.

@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { AddressInfo } from "node:net";
 
 export interface HangingServer {
     readonly url: string;

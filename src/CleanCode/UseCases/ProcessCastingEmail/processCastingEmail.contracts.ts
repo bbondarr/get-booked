@@ -1,6 +1,6 @@
 // Contracts owned by the use case (ts-usecase-002, D26); implemented in Infrastructure/Sources.
 
-import type {
+import {
     Agency,
     FashionModel,
     IncomingCastingEmail,

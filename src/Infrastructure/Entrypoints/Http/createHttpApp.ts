@@ -1,5 +1,5 @@
-import express, { type Express } from "express";
-import type { Database } from "../../Sources/Storage/createPrismaClient.js";
+import express, { Express } from "express";
+import { Database } from "../../Sources/Storage/createPrismaClient.js";
 
 // HTTP entry points (D16): health probes now; Google OAuth callback and the Telegram
 // setup link come with their use cases. Probes are infrastructure-only and call no UseCase.

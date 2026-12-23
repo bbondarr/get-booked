@@ -143,7 +143,10 @@ model Casting {
   /// PDF "BUILD INFORMATION" date; newer = edited booking (D11).
   pdfBuiltAt        DateTime?      @db.Timestamptz
   status            CastingStatus  @default(active)
+  /// Result of the brand research for this casting (D44); `running` is not used here.
   researchStatus    ResearchStatus @default(pending)
+  /// The reply that told the model about that result.
+  researchMessageId BigInt?
   /// Casting card message, so research and change alerts reply to it (D17).
   telegramMessageId BigInt?
   createdAt         DateTime       @default(now()) @db.Timestamptz
