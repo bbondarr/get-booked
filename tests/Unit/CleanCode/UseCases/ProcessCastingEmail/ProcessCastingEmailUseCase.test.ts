@@ -3,6 +3,7 @@ import { ProcessCastingEmailUseCase } from "../../../../../src/CleanCode/UseCase
 import type {
     BookingDocumentParserInterface,
     BrandResolverInterface,
+    CastingEventsPublisherInterface,
 } from "../../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
 import {
     ModelNotFoundException,
@@ -29,6 +30,7 @@ const agency: Agency = { id: "agency-1", name: "Fashion", emailDomain: "fashionm
 describe("ProcessCastingEmailUseCase", () => {
     const parse = jest.fn<BookingDocumentParserInterface["parse"]>();
     const resolve = jest.fn<BrandResolverInterface["resolve"]>();
+    const castingCreated = jest.fn<CastingEventsPublisherInterface["castingCreated"]>();
     let store: InMemoryCastingStore;
     let useCase: ProcessCastingEmailUseCase;
 
@@ -40,9 +42,10 @@ describe("ProcessCastingEmailUseCase", () => {
     beforeEach(() => {
         parse.mockReset();
         resolve.mockReset().mockResolvedValue({ brandName: "Rosso Prezioso" });
+        castingCreated.mockReset().mockResolvedValue();
         pdfContains(castingDraft());
         store = new InMemoryCastingStore([model], [agency]);
-        useCase = new ProcessCastingEmailUseCase({ parse }, { resolve }, store, new SilentLogger());
+        useCase = new ProcessCastingEmailUseCase({ parse }, { resolve }, store, { castingCreated }, new SilentLogger());
     });
 
     test("stores a new casting with its brand and times in the model's timezone", async () => {
@@ -111,6 +114,26 @@ describe("ProcessCastingEmailUseCase", () => {
         await expect(useCase.execute(incomingEmail())).resolves.toEqual([]);
         expect(parse).not.toHaveBeenCalled();
         expect(store.castings.size).toBe(1);
+    });
+
+    test("announces new castings only", async () => {
+        await useCase.execute(incomingEmail());
+        const [known] = store.castings.keys();
+        pdfContains(castingDraft({ client: "VELA" }), castingDraft());
+        await useCase.execute(incomingEmail({ messageId: "message-2" }));
+
+        const [, vela] = store.castings.keys();
+        expect(castingCreated.mock.calls).toEqual([[{ castingId: known }], [{ castingId: vela }]]);
+    });
+
+    test("announces the castings of a stored email again when that failed the first time", async () => {
+        castingCreated.mockRejectedValueOnce(new Error("RabbitMQ is down"));
+        await expect(useCase.execute(incomingEmail())).rejects.toThrow("RabbitMQ is down");
+        castingCreated.mockClear();
+
+        await expect(useCase.execute(incomingEmail())).resolves.toEqual([]);
+        const [castingId] = store.castings.keys();
+        expect(castingCreated.mock.calls).toEqual([[{ castingId }]]);
     });
 
     test("recognises a second email about the same casting without asking for the brand again", async () => {

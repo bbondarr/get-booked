@@ -35,13 +35,13 @@ export class PrismaCastingStore implements CastingStoreInterface {
         return row ? toAgency(row) : null;
     }
 
-    async hasSourceEmail(modelId: string, messageId: string): Promise<boolean> {
+    async findCastingsOfEmail(modelId: string, messageId: string): Promise<readonly string[] | null> {
         const row = await this.db.sourceEmail.findUnique({
             where: { modelId_gmailMessageId: { modelId, gmailMessageId: messageId } },
-            select: { id: true },
+            select: { castings: { select: { id: true } } },
         });
 
-        return row !== null;
+        return row ? row.castings.map(({ id }) => id) : null;
     }
 
     async findMatchingCasting(key: CastingMatchKey): Promise<string | null> {

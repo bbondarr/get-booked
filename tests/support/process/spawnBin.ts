@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
-export type BinName = "api" | "bot" | "ingest" | "notify" | "research" | "seed";
+export type BinName = "api" | "bot" | "ingest" | "notify" | "research" | "seed" | "worker";
 
 /**
  * Starts src/bin/<name>.ts as its own process, like `npm run <name>`.

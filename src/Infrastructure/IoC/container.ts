@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { LoggerInterface } from "../../CleanCode/Shared/Contract/logger.contracts.js";
 import { PinoLogger } from "../Sources/Logging/PinoLogger.js";
 import { createMessageBus, type MessageBus } from "../Sources/Messaging/createMessageBus.js";
+import { RabbitMqPublisher } from "../Sources/Messaging/RabbitMqPublisher.js";
 import { createPrismaClient, type Database } from "../Sources/Storage/createPrismaClient.js";
 import { loadConfig, type Config } from "./config.js";
 
@@ -15,6 +16,7 @@ export interface Container {
     readonly logger: LoggerInterface;
     database(): Database;
     messageBus(): MessageBus;
+    publisher(): RabbitMqPublisher;
     /** Uses ANTHROPIC_API_KEY when set, otherwise the SDK's own credential lookup. */
     anthropic(): Anthropic;
     /** Closes every client that was opened. Safe to call more than once. */
@@ -31,8 +33,11 @@ export function createContainer(processName: ProcessName): Container {
 
     let database: Database | undefined;
     let messageBus: MessageBus | undefined;
+    let publisher: RabbitMqPublisher | undefined;
     let anthropic: Anthropic | undefined;
     let closed = false;
+
+    const openMessageBus = (): MessageBus => (messageBus ??= createMessageBus(config.RABBITMQ_URL, logger));
 
     return {
         config,
@@ -42,10 +47,11 @@ export function createContainer(processName: ProcessName): Container {
 
             return database;
         },
-        messageBus() {
-            messageBus ??= createMessageBus(config.RABBITMQ_URL);
+        messageBus: openMessageBus,
+        publisher() {
+            publisher ??= new RabbitMqPublisher(openMessageBus(), config.RETRY_DELAYS_SECONDS, logger);
 
-            return messageBus;
+            return publisher;
         },
         anthropic() {
             anthropic ??= config.ANTHROPIC_API_KEY

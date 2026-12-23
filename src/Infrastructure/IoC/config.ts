@@ -18,6 +18,16 @@ const ConfigSchema = z.object({
     DATABASE_URL: z.url(),
     RABBITMQ_URL: z.url(),
 
+    /** Waiting time before each retry of a failed message (D24). As many retries as there are values. */
+    RETRY_DELAYS_SECONDS: z
+        .string()
+        .default("60,300,1800")
+        .transform((value) => value.split(","))
+        .pipe(z.array(z.string().transform(Number).pipe(z.number().int().positive()))),
+
+    /** Takes the CLIENT as the brand instead of asking Claude; for trying the pipeline without a key. */
+    SKIP_LLM: z.stringbool().default(false),
+
     GMAIL_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(30).default(180),
 
     ANTHROPIC_API_KEY: optional,

@@ -57,7 +57,7 @@ export class AnthropicBrandResolver implements BrandResolverInterface {
     }
 }
 
-/** For `ingest --skip-llm`: the CLIENT as written is the brand. */
+/** For `SKIP_LLM=true`: the CLIENT as written is the brand. */
 export class ClientAsBrandResolver implements BrandResolverInterface {
     resolve(input: { readonly client: string }): Promise<{ readonly brandName: string }> {
         return Promise.resolve({ brandName: input.client.trim() });

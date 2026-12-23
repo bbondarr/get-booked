@@ -4,6 +4,7 @@ import { localToInstant } from "../../Shared/Domain/localTime.js";
 import type {
     BookingDocumentParserInterface,
     BrandResolverInterface,
+    CastingEventsPublisherInterface,
     CastingStoreInterface,
 } from "./processCastingEmail.contracts.js";
 import {
@@ -26,14 +27,16 @@ import type {
  * (→ duplicate, casting untouched) or resolve its brand and create it (D30).
  * Returns one outcome per casting in the PDF; empty when the email was already processed (D33).
  * Everything is written in one transaction, so a failure leaves the email unprocessed and retryable.
+ * New castings are announced after that. If announcing fails, the retry finds the stored email and announces them again.
  */
 export class ProcessCastingEmailUseCase {
     constructor(
         private readonly parser: BookingDocumentParserInterface,
         private readonly brandResolver: BrandResolverInterface,
         private readonly store: CastingStoreInterface,
+        private readonly events: CastingEventsPublisherInterface,
         private readonly logger: LoggerInterface
-    ) { }
+    ) {}
 
     async execute(email: IncomingCastingEmail): Promise<readonly CastingOutcome[]> {
         const logger = this.logger.withContext({ modelId: email.modelId, messageId: email.messageId });
@@ -51,8 +54,11 @@ export class ProcessCastingEmailUseCase {
             throw new UnknownAgencyException(domain);
         }
 
-        if (await this.store.hasSourceEmail(model.id, email.messageId)) {
+        const storedIds = await this.store.findCastingsOfEmail(model.id, email.messageId);
+
+        if (storedIds) {
             logger.info("Email already processed");
+            await this.announce(storedIds);
 
             return [];
         }
@@ -87,12 +93,12 @@ export class ProcessCastingEmailUseCase {
 
             const existingId = firstSlot
                 ? await this.store.findMatchingCasting({
-                    modelId: model.id,
-                    agencyId: agency.id,
-                    client: draft.client,
-                    dateFrom: draft.dateFrom,
-                    firstSlotStartsAt: firstSlot.startsAt,
-                })
+                      modelId: model.id,
+                      agencyId: agency.id,
+                      client: draft.client,
+                      dateFrom: draft.dateFrom,
+                      firstSlotStartsAt: firstSlot.startsAt,
+                  })
                 : null;
 
             if (existingId) {
@@ -120,7 +126,15 @@ export class ProcessCastingEmailUseCase {
             duplicates: castings.filter((c) => c.effect === "duplicate").length,
         });
 
+        await this.announce(newIds);
+
         return castings;
+    }
+
+    private async announce(castingIds: readonly string[]): Promise<void> {
+        for (const castingId of castingIds) {
+            await this.events.castingCreated({ castingId });
+        }
     }
 
     private async newCasting(

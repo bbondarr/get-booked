@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "@jest/globals";
+import { afterAll, beforeAll, beforeEach, describe, expect, jest, test } from "@jest/globals";
 import type { IncomingCastingEmail } from "../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { createProcessCastingEmail } from "../../../../src/Infrastructure/IoC/useCases.js";
+import type { RabbitMqPublisher } from "../../../../src/Infrastructure/Sources/Messaging/RabbitMqPublisher.js";
 import { seedAgencies } from "../../../../src/Infrastructure/Sources/Storage/seedAgencies.js";
 import { brandMessage } from "../../../support/anthropic/brandMessage.js";
 import { mockAnthropic, type MockReply } from "../../../support/anthropic/mockAnthropic.js";
@@ -27,6 +28,8 @@ afterAll(() => database.close());
 
 function setUp(reply: () => MockReply = () => ({ body: brandMessage("Rosso Prezioso") })) {
     const { client, requests } = mockAnthropic(reply);
+    const castingCreated = jest.fn<RabbitMqPublisher["castingCreated"]>().mockResolvedValue();
+    const publisher = { castingCreated } as unknown as RabbitMqPublisher;
     const useCase = createProcessCastingEmail({
         config: {
             NODE_ENV: "test",
@@ -35,13 +38,16 @@ function setUp(reply: () => MockReply = () => ({ body: brandMessage("Rosso Prezi
             DATABASE_URL: database.url,
             RABBITMQ_URL: "amqp://unused.invalid",
             GMAIL_POLL_INTERVAL_SECONDS: 180,
+            RETRY_DELAYS_SECONDS: [1],
+            SKIP_LLM: false,
             TELEGRAM_API_URL: "http://unused.invalid",
         },
         logger: new SilentLogger(),
         database: () => database.db,
         messageBus: () => {
-            throw new Error("ProcessCastingEmail does not use the message bus");
+            throw new Error("Not used: the publisher is a stand-in");
         },
+        publisher: () => publisher,
         anthropic: () => client,
         close: () => Promise.resolve(),
     });

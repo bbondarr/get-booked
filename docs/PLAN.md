@@ -13,7 +13,7 @@ Build **vertical slices**: each milestone ends with something you can run and se
 5. **Brand research comes after real use starts.** It's the most open-ended part and doesn't block anything else.
 
 ```text
-M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram 🟡 → M3 Queues → M4 Gmail (real use starts) → M5 Brand research 🟡 → M6 Hardening → MVP done
+M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram 🟡 → M3 Queues 🟡 → M4 Gmail (real use starts) → M5 Brand research 🟡 → M6 Hardening → MVP done
 ```
 
 ## Working rules
@@ -84,6 +84,8 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 3. **Consumers + one dispatcher per queue** in `Entrypoints/Consumer` (ts-entrypoints-005..007): map message → use case argument.
 4. **Retries and dead-letter queues** (D24): 3 attempts with increasing delays, then DLQ; anything dead-lettered goes to the admin chat.
 5. **Worker wiring:** `worker` consumes `email.received` → ProcessCastingEmail, and `casting.created` → NotifyModel. The CLI now publishes instead of calling the use case.
+
+**Status (2026-12-23):** built (D43), on branch `m3-queues` (started from `m2-tg-bot`). Every point of "done when" is covered by e2e tests with a real RabbitMQ and stand-ins for Claude and Telegram. `casting.changed` was dropped (D29) and `brand.researched` comes with its publisher in M5. **Open:** a live run with the real bot and phone.
 
 **Done when:** `ingest` publishes, the worker processes, the card arrives. Stopping the worker mid-run and starting it again loses nothing. A forced failure retries 3 times, lands in the DLQ, and you get an admin alert.
 

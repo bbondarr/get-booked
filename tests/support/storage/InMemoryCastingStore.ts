@@ -14,6 +14,7 @@ import type {
 export class InMemoryCastingStore implements CastingStoreInterface {
     readonly castings = new Map<string, NewCasting>();
     readonly emails: IncomingCastingEmail[] = [];
+    private readonly castingsOfEmail = new Map<IncomingCastingEmail, readonly string[]>();
 
     constructor(
         private readonly models: readonly FashionModel[],
@@ -28,8 +29,10 @@ export class InMemoryCastingStore implements CastingStoreInterface {
         return Promise.resolve(this.agencies.find((agency) => agency.emailDomain === domain) ?? null);
     }
 
-    hasSourceEmail(modelId: string, messageId: string): Promise<boolean> {
-        return Promise.resolve(this.emails.some((e) => e.modelId === modelId && e.messageId === messageId));
+    findCastingsOfEmail(modelId: string, messageId: string): Promise<readonly string[] | null> {
+        const email = this.emails.find((e) => e.modelId === modelId && e.messageId === messageId);
+
+        return Promise.resolve(email ? (this.castingsOfEmail.get(email) ?? []) : null);
     }
 
     findMatchingCasting(key: CastingMatchKey): Promise<string | null> {
@@ -49,7 +52,7 @@ export class InMemoryCastingStore implements CastingStoreInterface {
     }
 
     async recordEmail(email: IncomingCastingEmail, castings: readonly NewCasting[]): Promise<readonly string[]> {
-        if (await this.hasSourceEmail(email.modelId, email.messageId)) {
+        if (await this.findCastingsOfEmail(email.modelId, email.messageId)) {
             throw new Error(`Email ${email.messageId} is already stored`);
         }
 
@@ -62,11 +65,14 @@ export class InMemoryCastingStore implements CastingStoreInterface {
 
         this.emails.push(email);
 
-        return castings.map((casting) => {
+        const ids = castings.map((casting) => {
             const id = randomUUID();
             this.castings.set(id, casting);
 
             return id;
         });
+        this.castingsOfEmail.set(email, ids);
+
+        return ids;
     }
 }

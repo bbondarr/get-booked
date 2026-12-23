@@ -22,17 +22,16 @@ export class ApifyInstagramProfiles implements InstagramProfilesInterface {
     constructor(
         private readonly token: string,
         private readonly fetchImpl: typeof fetch = fetch
-    ) { }
+    ) {}
 
     async read(handle: string): Promise<InstagramProfile | null> {
         let profiles: z.infer<typeof ProfilesSchema>;
 
         try {
-            profiles = await this.scrape(handle)
-        }
-        catch (error) {
+            profiles = await this.scrape(handle);
+        } catch (error) {
             throw new InstagramUnavailableError(handle, error);
-        };
+        }
 
         const profile = profiles.find((item) => item.username?.toLowerCase() === handle.toLowerCase());
 
