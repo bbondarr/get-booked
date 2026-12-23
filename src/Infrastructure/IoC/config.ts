@@ -26,6 +26,8 @@ const ConfigSchema = z.object({
     GOOGLE_CLIENT_SECRET: optional,
     GOOGLE_REDIRECT_URI: optional,
     TELEGRAM_BOT_TOKEN: optional,
+    BOT_PASSWORD: optional,
+    TELEGRAM_API_URL: z.url().default("https://api.telegram.org"),
     ADMIN_TELEGRAM_CHAT_ID: optional,
     TOKEN_ENCRYPTION_KEY: optional,
 });

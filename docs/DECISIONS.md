@@ -126,6 +126,7 @@ a brand summary and a few reference photos.
 - **Alternatives:** ignore entirely (duplicates and outdated entries), upsert only (time changes become new castings), LLM-driven auto-apply (risky: wrong guesses silently change the calendar).
 
 ### D12 — Telegram linking: deep link with a one-time code
+> **Replaced by D40–D42:** a chat is connected by signing up in the bot; there are no links.
 - **Chosen:** the app generates `t.me/<bot>?start=<code>` (single use, expires); the bot handles `/start <code>` and saves `chat_id` on the model the code belongs to.
 - Bot uses **long polling** (`getUpdates`) locally — no public webhook.
 - Possible later: one setup link that connects both Gmail and Telegram.
@@ -163,7 +164,7 @@ a brand summary and a few reference photos.
   | `worker:extract` | N | `email.received` | `casting.created`, `casting.changed` |
   | `worker:research` | N | `casting.created` | `brand.researched` |
   | `worker:notify` | N | `casting.*`, `brand.researched` | — (Telegram sendMessage) |
-  | `bot` (Telegram long polling: `/start <code>`, replies) | **1** | — | — |
+  | `bot` (Telegram long polling: sign-up, replies) | **1** | — | — |
 
 - One queue per step, so failures and retries are isolated; each queue gets a dead-letter queue.
 - **Alternatives:** single process (no separate scaling; whole app forced to 1 replica), separate services/repos (too much overhead).
@@ -256,7 +257,7 @@ a brand summary and a few reference photos.
       ProcessCastingEmail/  # D7, D10, D11
       ResearchBrand/        # D3, D18, D21
       NotifyModel/          # D17
-      LinkTelegramChat/     # D12
+      RegisterModel/        # D40, D41
     Infrastructure/
       Entrypoints/  Consumer/ (RabbitMQ dispatcher)  Http/ (OAuth callback, health)  Bot/ (Telegram updates)
       Sources/      Gmail/  BookingPdf/  Anthropic/  Telegram/  Storage/ (Prisma)  Messaging/ (RabbitMQ)
@@ -341,7 +342,7 @@ a brand summary and a few reference photos.
 - **Fixtures:** PDFs are generated from invented data with the line layout of the real samples; real PDFs hold personal data and stay out. A template change by the agency is therefore *not* caught by tests, only by the admin alert (D24).
 - **Rules followed:** folders mirror `src/` (ts-structure-005); the in-memory store and `PrismaCastingStore` pass the same contract suite (ts-storage-008). `tests/Functional` is not used.
 - **Technical:** ts-jest in ESM mode (transpile only; `npm run typecheck` covers tests), Jest started with `--experimental-vm-modules`.
-- **Not covered:** the quality of Haiku's answers (needs a key), and `worker`, `poller`, `bot`, which have no behaviour yet.
+- **Not covered:** the quality of Haiku's answers (needs a key), and `worker`, `poller`, which have no behaviour yet.
 - **Bugs found while writing the tests, fixed with regression tests:** (1) a PDF listing the same casting twice created two castings; now the repeat is reported as `duplicate` of the first (same match key as D29). (2) Impossible dates (`31/02/2026`) failed with a plain `RangeError`; now From and To dates are rejected as `UnrecognisedBookingDocument`.
 
 ### D33 — No `type`, `action` or `casting_source_emails` (2026-12-22)
@@ -394,6 +395,37 @@ a brand summary and a few reference photos.
 - **Not lowered:** the 800 px minimum. It would have let in only small banners with logos.
 - Research stored before this has no `ownBrands` and stays valid; `--fresh` adds them.
 
+### D39 — M2 implementation choices (2026-12-22)
+> The points about links and codes no longer apply (D42).
+- **Links** are valid for 24 hours and work once. A new link replaces the model's earlier chat. A chat belongs to one model only. Codes are accepted in private chats only (sign-up too): in a group, every member would see the castings.
+- **Same message twice:** a used code sent again from the chat it linked answers "connected", because Telegram can deliver an update twice.
+- **Card:** as in D17 without "REQUEST" (no kind since D30). The contact is shown only when it differs from "Ask for" and CLIENT; start = end is shown as one time. No translation of notes (D30 stores them as plain text).
+- **One card per casting:** `telegramMessageId` marks it sent. If the process dies between sending and saving, a retry sends a second card; accepted.
+- **Until M3**, `ingest` sends the cards in-process. A card that fails is logged and alerted, and the casting stays stored; `npm run notify -- <casting id>` sends it later. Castings from before the chat was linked are not sent automatically.
+- **Admin alerts:** "PDF rejected", "Casting failed", "Casting card not sent". Without a token or admin chat they are only logged. `/chatid` tells the id of a chat.
+- **Secrets:** grammY errors contain the bot token (request address) and message text, so only their message is logged.
+- **`TELEGRAM_API_URL`** exists for the tests (and self-hosted Bot API servers).
+
+### D40 — Sign-up by a shared password (2026-12-22)
+- **Chosen (user):** the bot asks for a password on Start; whoever sends the right one becomes a model. The password is `BOT_PASSWORD`, shared personally with users. Without it, sign-up is closed.
+- The model's name comes from the Telegram account; timezone and language are the defaults (`Europe/Rome`, `en`).
+- **Guessing:** after 5 wrong passwords a chat waits 60 minutes. Counted in memory, since there is one bot process.
+- **Changing the password** affects only new sign-ups; connected chats stay connected.
+- **D12 links** stayed at first; removed in D42.
+- **Alternatives:** approval by the admin for each sign-up (more control, more work), personal invite links only.
+
+### D41 — Sign-up steps: password, agency, Gmail address (2026-12-22)
+- **Chosen (user):** after the password the bot asks for the agency, from a list of buttons, and then for the Gmail address. Agencies are seeded beforehand; models are no longer seeded and come only from sign-up. `npm run seed` has no options any more (replaces the `seed` part of D28); Docker Compose runs it after the migrations.
+- **Progress is stored on the model:** the right password creates it, and `models.agencyId` / `models.gmailAddress` stay null until entered. What is missing tells the next step, so a restart loses nothing. The agency can be corrected until the Gmail address is accepted.
+- **Gmail address:** `gmail.com` or `googlemail.com` only, which catches typing mistakes. Company addresses on Google Workspace are refused for now. One address belongs to one model.
+- **Typing an address proves nothing and gives no access.** The mailbox can only be read after the owner's consent at Google (D6, M4). M4 must check that the account that consents is this address.
+- **Existing models** without an agency or address are asked for them the next time they open the bot.
+- The agency of a casting still comes from the sender's email domain (D13), not from the model.
+
+### D42 — No Telegram links (2026-12-22)
+- **Chosen (user):** removed `CreateTelegramLink`, `LinkTelegramChat`, `npm run link-telegram` and the `telegram_link_codes` table. Signing up creates the model and connects its chat, so links had almost no use left.
+- **Consequence:** a model that changes Telegram account is moved by hand, by setting `models.telegramChatId` (`/chatid` in the new chat tells the value). Signing up again would create a second model, and its Gmail address would be refused as taken.
+
 ---
 
 ## 5. Sample PDF — field map (`Att_GoSee.pdf`)
@@ -415,7 +447,7 @@ a brand summary and a few reference photos.
 
 ## 6. Data model sketch (not final)
 
-- `models` — id, name, timezone, language (default `en`), telegram_chat_id, google_refresh_token (encrypted), gmail_history_id
+- `models` — id, name, timezone, language (default `en`), telegram_chat_id, agency_id, gmail_address (D41), google_refresh_token (encrypted), gmail_history_id
 - `agencies` — id, name, email_domain (e.g. `fashionmodel.it`), template
 - `booking_agents` — id, agency_id, name, email(s); upsert
 - `brands` — id, name, normalized_name, website, instagram_handle, research jsonb, researched_at; upsert

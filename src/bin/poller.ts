@@ -2,7 +2,7 @@ import { runProcess } from "../Infrastructure/IoC/adapters/runProcess.js";
 
 // Process `poller` (D6, D16): checks Gmail on an interval and publishes `email.received`.
 // Singleton: exactly one replica (D15).
-// TODO(SyncMailbox): call the SyncMailbox use case for every linked model on each tick.
+// TODO(SyncMailbox): call the SyncMailbox use case for every model on each tick.
 
 runProcess("poller", (container) => {
     const { logger, config } = container;

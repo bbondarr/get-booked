@@ -29,7 +29,11 @@ model FashionModel {
   name                  String
   timezone              String   @default("Europe/Rome") // D9
   language              String   @default("en") // D25
-  telegramChatId        BigInt?  @unique // D12
+  telegramChatId        BigInt?  @unique // D40
+  /// Agency and Gmail address are null until the model has entered them in the bot (D41).
+  agencyId              String?  @db.Uuid
+  /// Lower case. Typed by the model, so it is a claim until Google confirms it (M4).
+  gmailAddress          String?  @unique
   /// Encrypted at rest (D15, risks).
   googleRefreshTokenEnc String?
   /// Gmail history cursor for polling (D6).
@@ -37,24 +41,11 @@ model FashionModel {
   createdAt             DateTime @default(now()) @db.Timestamptz
   updatedAt             DateTime @updatedAt @db.Timestamptz
 
+  agency        Agency?            @relation(fields: [agencyId], references: [id], onDelete: Restrict)
   castings      Casting[]
   sourceEmails  SourceEmail[]
-  telegramCodes TelegramLinkCode[]
 
   @@map("models")
-}
-
-/// One-time deep-link codes for linking a Telegram chat (D12).
-model TelegramLinkCode {
-  code      String    @id
-  modelId   String    @db.Uuid
-  expiresAt DateTime  @db.Timestamptz
-  usedAt    DateTime? @db.Timestamptz
-  createdAt DateTime  @default(now()) @db.Timestamptz
-
-  model FashionModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
-
-  @@map("telegram_link_codes")
 }
 
 /// Agency and its PDF template (D20).
@@ -65,6 +56,7 @@ model Agency {
   template    String // parser module id
   createdAt   DateTime @default(now()) @db.Timestamptz
 
+  models        FashionModel[]
   bookingAgents BookingAgent[]
   castings      Casting[]
 

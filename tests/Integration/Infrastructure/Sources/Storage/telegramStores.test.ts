@@ -1,0 +1,70 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "@jest/globals";
+import { PrismaCastingStore } from "../../../../../src/Infrastructure/Sources/Storage/PrismaCastingStore.js";
+import { PrismaModelRegistrationStore } from "../../../../../src/Infrastructure/Sources/Storage/PrismaModelRegistrationStore.js";
+import { PrismaNotificationStore } from "../../../../../src/Infrastructure/Sources/Storage/PrismaNotificationStore.js";
+import { castingCard } from "../../../../support/castingCard.js";
+import { incomingEmail, newCasting } from "../../../../support/castingData.js";
+import { createTestDatabase, type TestDatabase } from "../../../../support/database/createTestDatabase.js";
+
+/** Larger than 32 bits, like many real chat ids. */
+const CHAT = 7_000_000_001;
+
+let database: TestDatabase;
+let modelId: string;
+
+beforeAll(async () => {
+    database = await createTestDatabase();
+});
+beforeEach(async () => {
+    await database.clear();
+    modelId = (await database.db.fashionModel.create({ data: { name: "Model" } })).id;
+});
+afterAll(() => database.close());
+
+describe("PrismaModelRegistrationStore", () => {
+    test("saves each answer on the model", async () => {
+        const store = new PrismaModelRegistrationStore(database.db);
+        const agency = (name: string) => ({ name, emailDomain: `${name}.example`, template: "fashion" });
+        await database.db.agency.createMany({ data: [agency("Zeta"), agency("Alpha")] });
+        const agencies = await store.listAgencies();
+        expect(agencies.map(({ name }) => name)).toEqual(["Alpha", "Zeta"]);
+        const agencyId = agencies[0]?.id ?? "";
+
+        await expect(store.findSignUp(CHAT)).resolves.toBeNull();
+        const id = await store.createModel({ chatId: CHAT, name: "Anna" });
+        await expect(store.findSignUp(CHAT)).resolves.toEqual({ modelId: id, agencyId: null, gmailAddress: null });
+
+        await store.saveAgency(id, agencyId);
+        await expect(store.isGmailTaken("anna@gmail.com")).resolves.toBe(false);
+        await store.saveGmail(id, "anna@gmail.com");
+        await expect(store.isGmailTaken("anna@gmail.com")).resolves.toBe(true);
+        await expect(store.findSignUp(CHAT)).resolves.toEqual({
+            modelId: id,
+            agencyId,
+            gmailAddress: "anna@gmail.com",
+        });
+        await expect(store.saveGmail(modelId, "anna@gmail.com")).rejects.toThrow();
+    });
+});
+
+describe("PrismaNotificationStore", () => {
+    test("reads a casting as a card and remembers its message", async () => {
+        const agency = await database.db.agency.create({
+            data: { name: "A", emailDomain: "a.example", template: "fashion" },
+        });
+        const [castingId = ""] = await new PrismaCastingStore(database.db).recordEmail(incomingEmail({ modelId }), [
+            newCasting({ modelId, agencyId: agency.id }, { askFor: "Giulia" }),
+        ]);
+        const store = new PrismaNotificationStore(database.db);
+        const unsent = { modelId, chatId: null, messageId: null, card: castingCard() };
+        await expect(store.findNotification(castingId)).resolves.toEqual(unsent);
+
+        await database.db.fashionModel.update({ where: { id: modelId }, data: { telegramChatId: BigInt(CHAT) } });
+        await store.saveMessageId(castingId, 101);
+        await expect(store.findNotification(castingId)).resolves.toEqual({ ...unsent, chatId: CHAT, messageId: 101 });
+    });
+
+    test.each(["00000000-0000-4000-8000-000000000001", "not-a-uuid"])("finds nothing for %s", async (id) => {
+        await expect(new PrismaNotificationStore(database.db).findNotification(id)).resolves.toBeNull();
+    });
+});

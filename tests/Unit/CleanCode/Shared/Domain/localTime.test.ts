@@ -1,5 +1,5 @@
 import { describe, expect, test } from "@jest/globals";
-import { calendarDate, isValidTimezone, localToInstant } from "../../../../../src/CleanCode/Shared/Domain/localTime.js";
+import { calendarDate, localToInstant } from "../../../../../src/CleanCode/Shared/Domain/localTime.js";
 
 describe("localToInstant", () => {
     test.each([
@@ -19,9 +19,4 @@ describe("localToInstant", () => {
 
 test("calendarDate is midnight UTC of that date", () => {
     expect(calendarDate("2026-12-21").toISOString()).toBe("2026-12-21T00:00:00.000Z");
-});
-
-test("isValidTimezone accepts IANA names only", () => {
-    expect(isValidTimezone("Europe/Rome")).toBe(true);
-    expect(isValidTimezone("Mars/Olympus")).toBe(false);
 });

@@ -1,0 +1,101 @@
+import { InlineKeyboard, type Bot, type Context } from "grammy";
+import type { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import {
+    BLOCKED_MINUTES,
+    type RegisterModelInput,
+    type RegisterModelResult,
+    type RegisterModelStatus,
+    type SignUpAction,
+} from "../../../CleanCode/UseCases/RegisterModel/RegisterModelUseCase.js";
+import { toLoggableError } from "../../Sources/Telegram/createTelegramApi.js";
+
+// Telegram updates (D40, D41): maps messages and buttons to use case arguments and results to replies.
+
+const REGISTER_REPLIES: Record<RegisterModelStatus | "agency_needed", string> = {
+    closed: "Sign-up is closed at the moment.",
+    password_needed: "Hi! Please send me the password you were given.",
+    wrong_password: "That password is not right. Please try again.",
+    too_many_attempts: `Too many wrong passwords. Please try again in ${BLOCKED_MINUTES} minutes.`,
+    agency_needed: "Which agency are you with? Please choose from the list.",
+    no_agencies: "There are no agencies to choose from yet. Please try again later.",
+    gmail_needed: "What is your Gmail address? Use the one your agency sends castings to.",
+    invalid_gmail: "That is not a Gmail address. Please send it like this: name@gmail.com",
+    gmail_taken: "This Gmail address is already used by another model. Please send a different one.",
+    registered: "✅ You're signed up. New castings will arrive in this chat.",
+    already_registered: "✅ You're signed up. New castings will arrive in this chat.",
+};
+
+const AGENCY_BUTTON = /^agency:(.+)$/;
+
+export interface BotDependencies {
+    register(input: RegisterModelInput): Promise<RegisterModelResult>;
+    readonly logger: LoggerInterface;
+}
+
+export function registerBotHandlers(bot: Bot, dependencies: BotDependencies): void {
+    const { logger } = dependencies;
+
+    const signUp = async (
+        context: Context & { readonly chat: { readonly id: number }; readonly from: TelegramUser },
+        action: SignUpAction
+    ): Promise<void> => {
+        const result = await dependencies.register({
+            chatId: context.chat.id,
+            name: fullName(context.from),
+            action,
+        });
+
+        await context.reply(
+            REGISTER_REPLIES[result.status],
+            "agencies" in result
+                ? {
+                      reply_markup: InlineKeyboard.from(
+                          result.agencies.map(({ id, name }) => [InlineKeyboard.text(name, `agency:${id}`)])
+                      ),
+                  }
+                : {}
+        );
+    };
+
+    // Private chats only: in a group, every member would see the model's castings.
+    bot.chatType("private").command("start", (context) => signUp(context, { type: "open" }));
+
+    // For setting ADMIN_TELEGRAM_CHAT_ID (D24); works in groups too.
+    bot.command("chatid", (context) => context.reply(String(context.chat.id)));
+
+    bot.chatType("private").callbackQuery(AGENCY_BUTTON, async (context) => {
+        await signUp(context, { type: "agency", agencyId: context.match[1] ?? "" });
+
+        try {
+            await context.answerCallbackQuery(); // Stops the button's loading animation.
+        } catch (error) {
+            // Telegram refuses it for a tap from while the bot was offline; the reply above has arrived.
+            logger.warning("Could not answer a button", { error: toLoggableError(error) });
+        }
+    });
+
+    // After the commands: any other text is the password or the Gmail address.
+    bot.chatType("private").on("message:text", (context) =>
+        signUp(context, { type: "text", text: context.message.text })
+    );
+
+    // Without this, grammY stops the bot on the first failing update.
+    bot.catch(async ({ error, ctx }) => {
+        logger.error("Telegram update failed", { updateId: ctx.update.update_id, error: toLoggableError(error) });
+
+        try {
+            await ctx.reply("Something went wrong. Please try again in a few minutes.");
+        } catch (failure) {
+            logger.warning("Could not reply about a failed update", { error: toLoggableError(failure) });
+        }
+    });
+}
+
+interface TelegramUser {
+    readonly first_name: string;
+    readonly last_name?: string;
+}
+
+function fullName(user: TelegramUser): string {
+    return [user.first_name, user.last_name].filter(Boolean).join(" ");
+}
