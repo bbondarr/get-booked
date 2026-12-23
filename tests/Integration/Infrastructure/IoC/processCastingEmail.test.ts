@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "@jest/globals";
 import type { IncomingCastingEmail } from "../../../../src/CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { createProcessCastingEmail } from "../../../../src/Infrastructure/IoC/useCases.js";
-import { seedReferenceData } from "../../../../src/Infrastructure/Sources/Storage/seedReferenceData.js";
+import { seedAgencies } from "../../../../src/Infrastructure/Sources/Storage/seedAgencies.js";
 import { brandMessage } from "../../../support/anthropic/brandMessage.js";
 import { mockAnthropic, type MockReply } from "../../../support/anthropic/mockAnthropic.js";
 import { incomingEmail } from "../../../support/castingData.js";
@@ -20,11 +20,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
     await database.clear();
-    ({ modelId } = await seedReferenceData(database.db, {
-        modelName: "Test Model",
-        timezone: "Europe/Rome",
-        language: "en",
-    }));
+    await seedAgencies(database.db);
+    ({ id: modelId } = await database.db.fashionModel.create({ data: { name: "Test Model" } }));
 });
 afterAll(() => database.close());
 
@@ -38,6 +35,7 @@ function setUp(reply: () => MockReply = () => ({ body: brandMessage("Rosso Prezi
             DATABASE_URL: database.url,
             RABBITMQ_URL: "amqp://unused.invalid",
             GMAIL_POLL_INTERVAL_SECONDS: 180,
+            TELEGRAM_API_URL: "http://unused.invalid",
         },
         logger: new SilentLogger(),
         database: () => database.db,

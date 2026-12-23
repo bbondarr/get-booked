@@ -16,7 +16,7 @@ let claude: ClaudeStub;
 let folder: string;
 let modelId: string;
 
-const seed = (...args: string[]): Promise<BinResult> => runBin("seed", args, { DATABASE_URL: database.url });
+const seed = (): Promise<BinResult> => runBin("seed", [], { DATABASE_URL: database.url });
 
 const ingest = (file: string, ...args: string[]): Promise<BinResult> =>
     runBin("ingest", [join(folder, file), "--model", modelId, ...args], {
@@ -38,9 +38,8 @@ beforeAll(async () => {
 beforeEach(async () => {
     await database.clear();
     claude = await startClaudeStub({ body: brandMessage("Rosso Prezioso") });
-    const run = await seed("--model-name", "Test Model");
-    expect(run.exitCode).toBe(0);
-    modelId = run.output[0] ?? "";
+    expect((await seed()).exitCode).toBe(0);
+    modelId = (await database.db.fashionModel.create({ data: { name: "Test Model" } })).id;
 });
 afterEach(() => claude.close());
 
@@ -50,16 +49,10 @@ afterAll(async () => {
 });
 
 describe("seed", () => {
-    test("prints the same model id when run again", async () => {
-        const again = await seed("--model-name", "Test Model");
-        expect(again).toMatchObject({ exitCode: 0, output: [modelId] });
-    });
-
-    test.each([
-        ["no model name", []],
-        ["an unknown timezone", ["--model-name", "X", "--timezone", "Mars/Olympus"]],
-    ])("fails with %s", async (_name, args) => {
-        await expect(seed(...args)).resolves.toMatchObject({ exitCode: 1, output: [] });
+    test("can run again; creates agencies and no models", async () => {
+        await expect(seed()).resolves.toMatchObject({ exitCode: 0, output: [] });
+        await expect(database.db.agency.count()).resolves.toBe(1);
+        await expect(database.db.fashionModel.count()).resolves.toBe(1); // The one from beforeEach.
     });
 });
 

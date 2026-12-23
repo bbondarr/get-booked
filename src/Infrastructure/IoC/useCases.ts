@@ -1,4 +1,7 @@
+import type { AdminAlertsInterface } from "../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
+import { NotifyModelUseCase } from "../../CleanCode/UseCases/NotifyModel/NotifyModelUseCase.js";
 import { ProcessCastingEmailUseCase } from "../../CleanCode/UseCases/ProcessCastingEmail/ProcessCastingEmailUseCase.js";
+import { RegisterModelUseCase } from "../../CleanCode/UseCases/RegisterModel/RegisterModelUseCase.js";
 import { ResearchBrandUseCase } from "../../CleanCode/UseCases/ResearchBrand/ResearchBrandUseCase.js";
 import { AnthropicBrandPhotoLabeller } from "../Sources/Anthropic/AnthropicBrandPhotoLabeller.js";
 import { AnthropicBrandResearcher } from "../Sources/Anthropic/AnthropicBrandResearcher.js";
@@ -9,6 +12,11 @@ import { WebBrandSite } from "../Sources/BrandSite/WebBrandSite.js";
 import { ApifyInstagramProfiles, NoInstagramProfiles } from "../Sources/Instagram/ApifyInstagramProfiles.js";
 import { PrismaBrandStore } from "../Sources/Storage/PrismaBrandStore.js";
 import { PrismaCastingStore } from "../Sources/Storage/PrismaCastingStore.js";
+import { PrismaModelRegistrationStore } from "../Sources/Storage/PrismaModelRegistrationStore.js";
+import { PrismaNotificationStore } from "../Sources/Storage/PrismaNotificationStore.js";
+import { createTelegramApi, type TelegramSettings } from "../Sources/Telegram/createTelegramApi.js";
+import { NoAdminAlerts, TelegramAdminAlerts } from "../Sources/Telegram/TelegramAdminAlerts.js";
+import { TelegramCastingMessenger } from "../Sources/Telegram/TelegramCastingMessenger.js";
 import { researchPdf, type PdfResearch } from "./adapters/researchPdf.js";
 import type { Container } from "./container.js";
 
@@ -42,6 +50,47 @@ export function createResearchBrand(
         new PrismaBrandStore(container.database()),
         logger
     );
+}
+
+/** null until TELEGRAM_BOT_TOKEN is set. */
+export function telegramSettings({ config }: Container): TelegramSettings | null {
+    return config.TELEGRAM_BOT_TOKEN ? { token: config.TELEGRAM_BOT_TOKEN, apiUrl: config.TELEGRAM_API_URL } : null;
+}
+
+function requireTelegramApi(container: Container) {
+    const settings = telegramSettings(container);
+
+    if (!settings) {
+        throw new Error("TELEGRAM_BOT_TOKEN is not set");
+    }
+
+    return createTelegramApi(settings);
+}
+
+/** Keep one instance per process: it counts wrong passwords. */
+export function createRegisterModel(container: Container): RegisterModelUseCase {
+    return new RegisterModelUseCase(
+        container.config.BOT_PASSWORD ?? null,
+        new PrismaModelRegistrationStore(container.database()),
+        container.logger.withContext({ useCase: "RegisterModel" })
+    );
+}
+
+export function createNotifyModel(container: Container): NotifyModelUseCase {
+    return new NotifyModelUseCase(
+        new PrismaNotificationStore(container.database()),
+        new TelegramCastingMessenger(requireTelegramApi(container)),
+        container.logger.withContext({ useCase: "NotifyModel" })
+    );
+}
+
+export function createAdminAlerts(container: Container): AdminAlertsInterface {
+    const settings = telegramSettings(container);
+    const chatId = container.config.ADMIN_TELEGRAM_CHAT_ID;
+
+    return settings && chatId
+        ? new TelegramAdminAlerts(createTelegramApi(settings), chatId, container.logger)
+        : new NoAdminAlerts(container.logger);
 }
 
 /** For the manual test endpoint (D37). */

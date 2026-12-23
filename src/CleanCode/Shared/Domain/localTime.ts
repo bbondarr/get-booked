@@ -14,13 +14,3 @@ export function localToInstant(date: string, time: string, timezone: string): Da
 export function calendarDate(date: string): Date {
     return new Date(`${Temporal.PlainDate.from(date).toString()}T00:00:00Z`);
 }
-
-export function isValidTimezone(timezone: string): boolean {
-    try {
-        Temporal.Now.zonedDateTimeISO(timezone);
-
-        return true;
-    } catch {
-        return false;
-    }
-}

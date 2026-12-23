@@ -48,10 +48,10 @@ services:
       timeout: 5s
       retries: 20
 
-  # Runs `prisma migrate deploy` once; on k8s this becomes a Job (D23).
+  # Applies migrations and seeds the agencies (D41), then stops; on k8s this becomes a Job (D23).
   migrate:
     <<: *app
-    command: ["npx", "prisma", "migrate", "deploy"]
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist/bin/seed.js"]
     restart: "no"
     depends_on:
       postgres: { condition: service_healthy }

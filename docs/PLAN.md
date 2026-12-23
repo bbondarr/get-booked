@@ -13,7 +13,7 @@ Build **vertical slices**: each milestone ends with something you can run and se
 5. **Brand research comes after real use starts.** It's the most open-ended part and doesn't block anything else.
 
 ```text
-M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram → M3 Queues → M4 Gmail (real use starts) → M5 Brand research 🟡 → M6 Hardening → MVP done
+M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram 🟡 → M3 Queues → M4 Gmail (real use starts) → M5 Brand research 🟡 → M6 Hardening → MVP done
 ```
 
 ## Working rules
@@ -44,7 +44,7 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 - More samples: ✅ 5 PDFs as of 2026-12-21 (REQUEST, CASTING, day plan). Still missing: a single PDF with Time 2 filled.
 
 **Steps:**
-1. **Seed data:** a script that creates your model (name, `Europe/Rome`, `en`) and the agency (`fashionmodel.it`, template id) (D20).
+1. **Seed data:** a script that creates the agency (`fashionmodel.it`, template id) (D20). Models come from sign-up (D41).
 2. **`BookingPdf` source** (D7, D20): `pdf-parse` + field rules for the agency template → `CastingDraft` (kind, date range, slots, place, client, contact, ask-for, note, booker, model name, build date). Template check: reject PDFs that don't match (D13).
 3. **`Anthropic` note interpreter** (D7, D10, D25): Haiku 5.5 with structured output → brand name + confidence, job type, other info, English translation.
 4. **Storage** (D23, D26): Prisma implementations for the use case's contracts. Upsert BA by `(agency, name)` and brand by normalized name; insert casting, slots and source email; mappers keep Prisma types inside Sources.
@@ -64,11 +64,13 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 **Needs before starting:** a bot from @BotFather → `TELEGRAM_BOT_TOKEN`; an admin chat → `ADMIN_TELEGRAM_CHAT_ID`.
 
 **Steps:**
-1. **`LinkTelegramChat` use case + bot** (D12): `grammy` long polling in the `bot` process; one-time codes with an expiry; `/start <code>` saves the chat id. A CLI command prints a new link for a model.
+1. **`RegisterModel` use case + bot** (D40–D42): `grammy` long polling in the `bot` process; signing up creates the model and saves its chat id.
 2. **`NotifyModel` use case + Telegram sender** (D17): casting card in the agreed format (D19 alternative slots, D25 English), with a map link. Save `telegramMessageId` on the casting.
 3. **Admin alerts contract** (D24): `AdminAlertsInterface`, Telegram implementation; for now used for "PDF rejected" and "casting failed".
 
-**Done when:** you link your Telegram with the deep link, ingest a sample, and the card arrives on your phone. A broken PDF sends an alert to the admin chat instead.
+**Status (2026-12-22):** built (D39; sign-up by password, agency and Gmail address: D40, D41), on branch `m5-brand-research`, tested against a local stand-in for Telegram. **Open:** a live run with a real bot token and phone; the brand research reply is M5 step 5.
+
+**Done when:** you sign up in the bot, ingest a sample, and the card arrives on your phone. A broken PDF sends an alert to the admin chat instead.
 
 ---
 
@@ -94,11 +96,10 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 **Needs before starting:** a Google Cloud project, Gmail API enabled, OAuth consent screen, OAuth client → `GOOGLE_CLIENT_*`. Check Google's current rules for unverified apps (D6). `TOKEN_ENCRYPTION_KEY`.
 
 **Steps:**
-1. **OAuth flow** in `api` (D6): connect URL → Google consent (`gmail.readonly`) → callback saves the refresh token, **encrypted** (risks).
+1. **OAuth flow** in `api` (D6): connect URL → Google consent (`gmail.readonly`) → callback saves the refresh token, **encrypted** (risks). The bot sends the connect URL as the last step of sign-up; the account must match the Gmail address entered there (D41).
 2. **Gmail source:** list messages with `from:@fashionmodel.it has:attachment filename:pdf` via `history.list`, download the PDF attachment.
-3. **`SyncMailbox` use case** in `poller` (D6, D13): for each linked model, fetch new messages since `gmailHistoryId`, store the source email, publish `email.received`, advance the cursor.
+3. **`SyncMailbox` use case** in `poller` (D6, D13): for each model with a connected mailbox, fetch new messages since `gmailHistoryId`, store the source email, publish `email.received`, advance the cursor.
 4. **Token expiry or revocation** (D24): alert the admin and send the model a new connect link.
-5. **Setup link** (optional): one link that connects Gmail and Telegram together (D12).
 
 **Done when:** you connect your Gmail once, a booker's casting email arrives, and the card reaches Telegram on its own. Closing the laptop and reopening it catches up on missed emails (D15). **From here, use it daily** and collect every odd PDF into `samples/`.
 

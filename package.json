@@ -34,6 +34,7 @@
     "seed": "tsx src/bin/seed.ts",
     "ingest": "tsx src/bin/ingest.ts",
     "research": "tsx src/bin/research.ts",
+    "notify": "tsx src/bin/notify.ts",
     "format": "prettier --write \"**/*.{ts,js}\"",
     "format:check": "prettier --check \"**/*.{ts,js}\""
   },
@@ -45,6 +46,7 @@
     "cheerio": "^1.2.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "grammy": "^1.48.0",
     "pdf-parse": "^2.4.5",
     "pino": "^10.4.0",
     "prisma": "^7.10.1",

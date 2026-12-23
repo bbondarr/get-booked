@@ -15,17 +15,35 @@ npm install
 npm run infra:up        # Postgres + RabbitMQ
 npm run db:deploy       # apply migrations
 npm run db:generate     # generate the Prisma client
+npm run seed            # create the agencies; safe to run again
 npm run dev:api         # or dev:poller, dev:worker, dev:bot
 ```
 
-Ingest a booking PDF (M1, until the Gmail poller exists):
+Ingest a booking PDF (M1, until the Gmail poller exists). The model id is in the bot's log after sign-up (see below):
 
 ```bash
-npm run seed -- --model-name "<model name>"          # prints the model id
 npm run ingest -- samples/<file>.pdf --model <model id>
 ```
 
 `ingest` asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`), or pass `--skip-llm` to use the CLIENT as written.
+
+Sign up through Telegram (M2). Create a bot with [@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`, then:
+
+```bash
+npm run dev:bot   # keep it running; one bot process per token
+```
+
+A new user presses Start and then:
+
+1. sends the password,
+2. chooses their agency from the list (`npm run seed` creates it; agencies are defined in `seedAgencies.ts`),
+3. sends their Gmail address.
+
+The bot then logs the model's id (`Model registered`), which `ingest` needs until Gmail is connected (M4). The address is only stored for now; reading the mailbox also needs the user's consent at Google, which comes with M4.
+
+Once a chat is connected, `ingest` also sends each new casting as a card. To send the card of a casting that has none yet: `npm run notify -- <casting id>`.
+
+For failure alerts, send the bot `/chatid` in the admin chat and set the answer as `ADMIN_TELEGRAM_CHAT_ID`.
 
 Research a brand (M5, until the worker does it for each new casting):
 
@@ -60,7 +78,7 @@ docker compose --profile app up --build
 | `api` | N | HTTP: health, Google OAuth callback |
 | `poller` | 1 | Polls Gmail, publishes `email.received` |
 | `worker` | N | Extraction, brand research, notifications |
-| `bot` | 1 | Telegram long polling (`/start <code>`) |
+| `bot` | 1 | Telegram long polling: sign-up |
 
 ## Layout (D26)
 
@@ -89,7 +107,7 @@ npm run build
 npm test                  # everything
 npm run test:unit         # no Docker needed
 npm run test:integration  # Postgres in a throwaway container, Claude mocked
-npm run test:e2e          # seed / ingest / api as real processes, Claude stubbed
+npm run test:e2e          # commands, api and bot as real processes; Claude and Telegram stubbed
 npm run test:coverage     # unit + integration
 npm run test:live         # TEMPORARY: samples/*.pdf through the real Claude API (costs credit)
 ```
