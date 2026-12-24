@@ -1,11 +1,11 @@
-import { runProcess } from "../Infrastructure/IoC/adapters/runProcess.js";
-import { ProcessName } from "../Infrastructure/IoC/container.js";
+import { Container } from "../container.js";
 
-// Process `poller` (D6, D16): checks Gmail on an interval and publishes `email.received`.
-// Singleton: exactly one replica (D15).
-// TODO(SyncMailbox): call the SyncMailbox use case for every model on each tick.
-
-runProcess(ProcessName.Poller, (container) => {
+/**
+ * Checks Gmail on an interval and publishes `email.received` (D6). Returns how to stop it.
+ * Run it in one replica only (D15).
+ * TODO(SyncMailbox): call the SyncMailbox use case for every model on each tick.
+ */
+export function startPoller(container: Container): () => void {
     const { logger, config } = container;
     const intervalMs = config.GMAIL_POLL_INTERVAL_SECONDS * 1000;
     let running = false;
@@ -29,4 +29,4 @@ runProcess(ProcessName.Poller, (container) => {
     logger.info("Polling Gmail", { intervalSeconds: config.GMAIL_POLL_INTERVAL_SECONDS });
 
     return () => clearInterval(timer);
-});
+}

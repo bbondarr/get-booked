@@ -1,4 +1,4 @@
-# One image for every process (D16). The process is chosen by the container command.
+# The app and its commands (D16, D47). RUN_* variables choose which parts of the app run.
 
 FROM node:26-slim AS build
 WORKDIR /app
@@ -20,4 +20,4 @@ COPY prisma ./prisma
 COPY prisma.config.ts ./
 COPY --from=build /app/dist ./dist
 USER node
-CMD ["node", "dist/bin/api.js"]
+CMD ["node", "dist/bin/main.js"]

@@ -21,7 +21,6 @@ import { createTelegramApi, TelegramSettings } from "../Sources/Telegram/createT
 import { NoAdminAlerts, TelegramAdminAlerts } from "../Sources/Telegram/TelegramAdminAlerts.js";
 import { TelegramCastingMessenger } from "../Sources/Telegram/TelegramCastingMessenger.js";
 import { TelegramResearchMessenger } from "../Sources/Telegram/TelegramResearchMessenger.js";
-import { researchPdf, PdfResearch } from "./adapters/researchPdf.js";
 import { Container } from "./container.js";
 
 // Use-case factories (ts-structure-001): the only place that picks implementations for contracts.
@@ -36,15 +35,12 @@ export function createProcessCastingEmail(container: Container): ProcessCastingE
     );
 }
 
-export function createResearchBrand(
-    container: Container,
-    options: { readonly web?: PublicWebClient } = {}
-): ResearchBrandUseCase {
+export function createResearchBrand(container: Container): ResearchBrandUseCase {
     const logger = container.logger.withContext({ useCase: "ResearchBrand" });
 
     return new ResearchBrandUseCase(
         new AnthropicBrandResearcher(container.anthropic(), logger),
-        new WebBrandSite(options.web ?? new PublicWebClient(), logger),
+        new WebBrandSite(new PublicWebClient(), logger),
         container.config.APIFY_TOKEN
             ? new ApifyInstagramProfiles(container.config.APIFY_TOKEN)
             : new NoInstagramProfiles(),
@@ -113,19 +109,4 @@ export function createAdminAlerts(container: Container): AdminAlertsInterface {
     return settings && chatId
         ? new TelegramAdminAlerts(createTelegramApi(settings), chatId, container.logger)
         : new NoAdminAlerts(container.logger);
-}
-
-/** For the manual test endpoint (D37). */
-export function createResearchPdf(container: Container): (pdf: Uint8Array, fresh: boolean) => Promise<PdfResearch> {
-    const brands = new PrismaBrandStore(container.database());
-    const useCase = createResearchBrand(container);
-
-    return (pdf, fresh) =>
-        researchPdf(pdf, fresh, {
-            parser: new FashionBookingPdfParser(),
-            brandResolver: new AnthropicBrandResolver(container.anthropic()),
-            ensureBrand: (name) => brands.ensureBrand(name),
-            research: (brandId, ignoreStored) => useCase.execute({ brandId, fresh: ignoreStored }),
-            logger: container.logger.withContext({ endpoint: "test/research" }),
-        });
 }

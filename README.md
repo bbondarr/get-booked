@@ -16,13 +16,13 @@ npm run infra:up        # Postgres + RabbitMQ
 npm run db:deploy       # apply migrations
 npm run db:generate     # generate the Prisma client
 npm run seed            # create the agencies; safe to run again
-npm run dev:api         # or dev:poller, dev:worker, dev:bot
+npm run dev             # the whole app: API, bot, poller and worker
 ```
 
 Ingest a booking PDF (until the Gmail poller exists, M4). The model id is in the bot's log after sign-up (see below):
 
 ```bash
-npm run dev:worker    # keep it running; without it, emails wait in the queue
+npm run dev    # keep it running; without it, emails wait in the queue
 npm run ingest -- samples/<file>.pdf --model <model id>
 ```
 
@@ -33,7 +33,7 @@ The worker asks Claude Haiku who the casting is for (brand from the note, else t
 Sign up through Telegram (M2). Create a bot with [@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`, then:
 
 ```bash
-npm run dev:bot   # keep it running; one bot process per token
+npm run dev   # keep it running; one bot per token
 ```
 
 A new user presses Start and then:
@@ -58,32 +58,29 @@ npm run research -- "<brand name>"   # --fresh ignores stored research
 
 It prints facts and up to 4 photos as JSON, stores them, and reuses them for 90 days. A new brand costs API credit; the usage is logged.
 
-Or send a PDF to the API and get its castings and brand research back (development only, from this machine only; takes about 40 s for a new brand):
-
-```bash
-npm run dev:api
-curl -H "Content-Type: application/pdf" --data-binary @samples/<file>.pdf localhost:3000/test/research
-```
-
-It stores the research, but no casting. Add `?fresh=true` to ignore stored research. A day plan researches every brand in it.
-
 - Health: `http://localhost:3000/healthz`, readiness: `http://localhost:3000/readyz`
 - RabbitMQ UI: `http://localhost:15672` (user/password from `.env`)
 
-Everything in containers, one image for all processes:
+Everything in containers:
 
 ```bash
-docker compose --profile app up --build
+docker compose --profile app up --build --remove-orphans
 ```
 
-## Processes (D16)
+## Parts of the app (D47)
 
-| Process | Replicas | Role |
+`src/bin/main.ts` runs all parts in one process. Each has a variable that switches it off:
+
+| Part | Variable | Role |
 |---|---|---|
-| `api` | N | HTTP: health, Google OAuth callback |
-| `poller` | 1 | Polls Gmail, publishes `email.received` |
-| `worker` | N | Extraction, brand research, notifications |
-| `bot` | 1 | Telegram long polling: sign-up |
+| API | `RUN_API` | HTTP: health, Google OAuth callback |
+| Bot | `RUN_BOT` | Telegram long polling: sign-up |
+| Poller | `RUN_POLLER` | Polls Gmail, publishes `email.received` |
+| Worker | `RUN_WORKER` | Extraction, brand research, notifications |
+
+All are on by default. To run without the bot, for example: `RUN_BOT=false npm run dev`.
+
+The bot and the poller must run only once, so run one replica of the whole app. To scale the API or the worker, start more replicas with `RUN_BOT=false` and `RUN_POLLER=false`.
 
 ## Queues (D43)
 
@@ -107,7 +104,7 @@ src/
     Entrypoints/        HTTP, queue consumers, Telegram bot updates
     Sources/            Prisma, RabbitMQ, Gmail, Anthropic, Telegram, logging
     IoC/                config, wiring, runtime adapters
-  bin/                  one entry file per process
+  bin/                  main.ts (the app) and one file per command
 prisma/                 schema and migrations
 ```
 
@@ -125,7 +122,7 @@ npm run build
 npm test                  # everything
 npm run test:unit         # no Docker needed
 npm run test:integration  # Postgres and RabbitMQ in throwaway containers, Claude mocked
-npm run test:e2e          # commands, api, bot and worker as real processes; Claude and Telegram stubbed
+npm run test:e2e          # the app and the commands as real processes; Claude and Telegram stubbed
 npm run test:coverage     # unit + integration
 npm run test:live         # TEMPORARY: samples/*.pdf through the real Claude API (costs credit)
 ```

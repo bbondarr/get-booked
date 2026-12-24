@@ -6,13 +6,19 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
 export enum BinName {
-    Api = "api",
-    Bot = "bot",
     Ingest = "ingest",
+    Main = "main",
     Notify = "notify",
     Research = "research",
     Seed = "seed",
-    Worker = "worker",
+}
+
+/** The parts of the app, by the variable that switches each one on (D47). */
+export enum AppPart {
+    Api = "RUN_API",
+    Bot = "RUN_BOT",
+    Poller = "RUN_POLLER",
+    Worker = "RUN_WORKER",
 }
 
 /**
@@ -28,6 +34,13 @@ export function spawnBin(name: BinName, args: readonly string[], env: Record<str
         env: { PATH: process.env["PATH"], NODE_ENV: "test", RABBITMQ_URL: "amqp://unused.invalid", ...env },
         stdio: ["ignore", "pipe", "pipe"],
     });
+}
+
+/** Starts the app with only the given parts. */
+export function spawnApp(parts: readonly AppPart[], env: Record<string, string>): ChildProcess {
+    const flags = Object.fromEntries(Object.values(AppPart).map((part) => [part, String(parts.includes(part))]));
+
+    return spawnBin(BinName.Main, [], { ...flags, ...env });
 }
 
 export interface BinResult {

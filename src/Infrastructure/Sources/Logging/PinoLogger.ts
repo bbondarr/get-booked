@@ -15,10 +15,9 @@ export enum LogLevel {
 export class PinoLogger implements LoggerInterface {
     private constructor(private readonly logger: Logger) {}
 
-    static create(options: { level: LogLevel; pretty: boolean; process: string }): PinoLogger {
+    static create(options: { level: LogLevel; pretty: boolean }): PinoLogger {
         const logger = pino({
             level: options.level,
-            base: { process: options.process },
             // Contexts carry errors under `error` (not pino's default `err`); serialize them so message and stack survive.
             serializers: { error: pino.stdSerializers.err },
             ...(options.pretty ? { transport: { target: "pino-pretty", options: { colorize: true } } } : {}),

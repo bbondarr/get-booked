@@ -1,13 +1,14 @@
-import { registerBotHandlers } from "../Infrastructure/Entrypoints/Bot/registerBotHandlers.js";
-import { runProcess } from "../Infrastructure/IoC/adapters/runProcess.js";
-import { createRegisterModel, telegramSettings } from "../Infrastructure/IoC/useCases.js";
-import { createBot, toLoggableError } from "../Infrastructure/Sources/Telegram/createTelegramApi.js";
-import { ProcessName } from "../Infrastructure/IoC/container.js";
+import { registerBotHandlers } from "../../Entrypoints/Bot/registerBotHandlers.js";
+import { createBot, toLoggableError } from "../../Sources/Telegram/createTelegramApi.js";
+import { Container } from "../container.js";
+import { createRegisterModel, telegramSettings } from "../useCases.js";
 
-// Process `bot` (D12, D16): Telegram long polling for sign-up (D40, D41).
-// Singleton: exactly one replica, two getUpdates consumers conflict (D15).
-
-runProcess(ProcessName.Bot, (container) => {
+/**
+ * Telegram long polling for sign-up (D12, D40, D41). Returns how to stop it.
+ * Run it in one replica only: two getUpdates consumers conflict (D15).
+ * `onFailure` is called when polling ends by itself.
+ */
+export function startBot(container: Container, onFailure: () => void): () => void | Promise<void> {
     const { logger } = container;
     const settings = telegramSettings(container);
 
@@ -44,12 +45,12 @@ runProcess(ProcessName.Bot, (container) => {
         }
     };
 
-    // Not awaited: offline, grammY keeps retrying, and the process must still stop on SIGTERM.
+    // Not awaited: offline, grammY keeps retrying, and the app must still stop on SIGTERM.
     const polling = poll().catch((error: unknown) => {
         if (!stopping.signal.aborted) {
-            // A wrong token, or a second bot process with the same one.
+            // A wrong token, or a second bot with the same one.
             logger.critical("Telegram polling failed", { error: toLoggableError(error) });
-            process.exit(1);
+            onFailure();
         }
     });
 
@@ -65,4 +66,4 @@ runProcess(ProcessName.Bot, (container) => {
 
         await polling; // Lets a running handler finish before the database closes.
     };
-});
+}

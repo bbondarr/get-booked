@@ -11,9 +11,19 @@ test("applies defaults and treats empty integration settings as not set", () => 
     expect(config.ANTHROPIC_API_KEY).toBeUndefined();
 });
 
+test("runs every part unless it is switched off", () => {
+    expect(loadConfig({ ...required, RUN_BOT: "false" })).toMatchObject({
+        RUN_API: true,
+        RUN_BOT: false,
+        RUN_POLLER: true,
+        RUN_WORKER: true,
+    });
+});
+
 test.each([
     ["a missing DATABASE_URL", { RABBITMQ_URL: required.RABBITMQ_URL }, "DATABASE_URL"],
     ["a non-numeric port", { ...required, API_PORT: "http" }, "API_PORT"],
+    ["a RUN flag that is not a boolean", { ...required, RUN_API: "maybe" }, "RUN_API"],
     ["polling more often than every 30 s", { ...required, GMAIL_POLL_INTERVAL_SECONDS: "5" }, "GMAIL_POLL_INTERVAL"],
     ["a retry delay that is not a number", { ...required, RETRY_DELAYS_SECONDS: "60,soon" }, "RETRY_DELAYS_SECONDS"],
 ])("rejects %s and names the variable", (_name, env, variable) => {
