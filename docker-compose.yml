@@ -1,6 +1,6 @@
 # Local stack (D15, D16).
-#   npm run infra:up              → Postgres + RabbitMQ only; run the app with `npm run dev:*`
-#   docker compose --profile app up --build   → everything in containers, same image for every process
+#   npm run infra:up              → Postgres + RabbitMQ only; run the app with `npm run dev`
+#   docker compose --profile app up --build   → everything in containers
 name: get-booked
 
 x-app: &app
@@ -56,31 +56,10 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
-  api:
+  # API, bot, poller and worker in one process (D47). One replica: the bot and the poller are singletons (D15).
+  app:
     <<: *app
-    command: ["node", "dist/bin/api.js"]
     ports: ["3000:3000"]
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-
-  # Singletons: exactly one replica each (D15).
-  poller:
-    <<: *app
-    command: ["node", "dist/bin/poller.js"]
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-      rabbitmq: { condition: service_healthy }
-
-  bot:
-    <<: *app
-    command: ["node", "dist/bin/bot.js"]
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-
-  # Scalable: `docker compose --profile app up --scale worker=3`
-  worker:
-    <<: *app
-    command: ["node", "dist/bin/worker.js"]
     # Finishes the message in progress; a brand research takes up to about a minute and costs credit to repeat.
     stop_grace_period: 2m
     depends_on:

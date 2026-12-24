@@ -8,15 +8,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev:api": "tsx watch src/bin/api.ts",
-    "dev:poller": "tsx watch src/bin/poller.ts",
-    "dev:worker": "tsx watch src/bin/worker.ts",
-    "dev:bot": "tsx watch src/bin/bot.ts",
+    "dev": "tsx watch src/bin/main.ts",
     "build": "tsc -p tsconfig.build.json",
-    "start:api": "node dist/bin/api.js",
-    "start:poller": "node dist/bin/poller.js",
-    "start:worker": "node dist/bin/worker.js",
-    "start:bot": "node dist/bin/bot.js",
+    "start": "node dist/bin/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint",

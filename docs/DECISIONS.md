@@ -155,6 +155,8 @@ a brand summary and a few reference photos.
 - **Alternatives:** small VPS with docker compose (~€4–6/month), always-on home machine, managed platforms (Railway/Render + CloudAMQP).
 
 ### D16 — Process layout: one image, several entrypoints
+> **Updated by D47:** one entrypoint and one process; environment variables choose what it runs.
+
 - **Chosen:** one codebase and one Docker image, started with different commands. Each becomes its own compose service now and its own k8s Deployment later.
 
   | Process | Replicas | Consumes | Publishes |
@@ -261,7 +263,7 @@ a brand summary and a few reference photos.
     Infrastructure/
       Entrypoints/  Consumer/ (RabbitMQ dispatcher)  Http/ (OAuth callback, health)  Bot/ (Telegram updates)
       Sources/      Gmail/  BookingPdf/  Anthropic/  Telegram/  Storage/ (Prisma)  Messaging/ (RabbitMQ)
-      IoC/          config, wiring, adapters: api, poller, worker, bot
+      IoC/          config, wiring, adapters: startApi, startBot, startPoller, startWorker
   ```
 - **Applied strictly:**
   - CleanCode never imports Infrastructure, frameworks, drivers or SDKs; enforced with ESLint `no-restricted-paths` (`architecture-clean-code-layer-005`, `ts-structure-003`).
@@ -288,7 +290,7 @@ a brand summary and a few reference photos.
 - **Prisma 7 specifics:** `prisma.config.ts` holds the datasource URL; client generated into `src/Infrastructure/Sources/Storage/generated/prisma` (git-ignored, inside Sources per D26); connects through `@prisma/adapter-pg`; `migrate dev` no longer runs `generate` — run `npm run db:generate`.
 - **npm 11 install scripts:** blocked by default; approved for `prisma`, `@prisma/engines`, `esbuild` (recorded in `package.json` → `allowScripts`).
 - **Runtime deps:** `prisma` and `dotenv` are production dependencies so the single image can run migrations (compose `migrate` service now, k8s Job later).
-- **Compose:** `npm run infra:up` starts Postgres 18 + RabbitMQ 4 for local development; `docker compose --profile app up --build` runs migrate + api + poller + worker + bot from one image with `NODE_ENV=production`.
+- **Compose:** `npm run infra:up` starts Postgres 18 + RabbitMQ 4 for local development; `docker compose --profile app up --build` runs migrate and the app (D47) from one image with `NODE_ENV=production`.
 - **Samples:** real casting PDFs are git-ignored (personal data); commit only anonymised `*.anon.pdf`.
 - **Not done in the scaffold:** use cases, Gmail, Anthropic, Telegram and PDF integrations; their SDKs (`googleapis`, `@anthropic-ai/sdk`, `grammy`, `pdf-parse`) get installed with the code that uses them.
 
@@ -385,6 +387,8 @@ a brand summary and a few reference photos.
 - **Enforced** with `@stylistic/padding-line-between-statements` (new dev dependency; ESLint's built-in copy is deprecated). `npm run lint -- --fix` adds missing lines.
 
 ### D37 — Manual test endpoint `POST /test/research` (2026-12-22)
+> **Removed (2026-12-24, user):** the worker connects the two since M3 (D44). Use `ingest` for a PDF, or `research` for one brand.
+
 - **What:** takes a booking PDF or day plan as the body; returns its castings and the research of each brand. It stands in for M3, where the worker will connect the two.
 - **Limits:** exists only with `NODE_ENV=development` and answers only to this machine, because it has no login and new brands cost credit.
 - **Stores** brands and their research, but no casting or email, so the same PDF can be sent again. `?fresh=true` ignores stored research.
@@ -457,6 +461,13 @@ a brand summary and a few reference photos.
 ### D46 — No `import type` (2026-12-23)
 - Types are imported like everything else: `import { X }`, never `import type { X }` or `import { type X }`. ESLint reports both, and `npm run lint -- --fix` corrects them.
 - `verbatimModuleSyntax` is off in `tsconfig.json`, because it demands the `type` keyword. TypeScript, tsx and Jest leave out imports that are only used as types, so nothing extra is loaded at runtime.
+
+### D47 — One process, parts chosen by environment variables (2026-12-24)
+- **Chosen (user):** `src/bin/main.ts` replaces the entry files `api`, `bot`, `poller` and `worker`. It builds one container and starts what `RUN_API`, `RUN_BOT`, `RUN_POLLER` and `RUN_WORKER` allow; all are on by default. Replaces the process layout of D16.
+- **Compose** has one `app` service, `npm run dev` and `npm start` run everything. The commands (`seed`, `ingest`, `notify`, `research`) stay separate files.
+- **One replica** while the bot and the poller are on (D15). Splitting later (k8s) needs only different variables per Deployment, no code.
+- **Consequence:** the parts fail together. A wrong bot token, or a second bot with the same one, stops the whole app with an error, after the messages in progress are finished. A restart also restarts everything.
+- **Logs** no longer have a `process` field.
 
 ---
 

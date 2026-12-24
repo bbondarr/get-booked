@@ -22,6 +22,12 @@ const ConfigSchema = z.object({
     LOG_LEVEL: z.enum(LogLevel).default(LogLevel.Info),
     API_PORT: z.coerce.number().int().positive().default(3000),
 
+    /** What this process runs (D47). */
+    RUN_API: z.stringbool().default(true),
+    RUN_BOT: z.stringbool().default(true),
+    RUN_POLLER: z.stringbool().default(true),
+    RUN_WORKER: z.stringbool().default(true),
+
     DATABASE_URL: z.url(),
     RABBITMQ_URL: z.url(),
 

@@ -4,11 +4,11 @@ import { PrismaCastingStore } from "../../src/Infrastructure/Sources/Storage/Pri
 import { incomingEmail, newCasting } from "../support/castingData.js";
 import { createTestDatabase, TestDatabase } from "../support/database/createTestDatabase.js";
 import { createTestBroker, TestBroker } from "../support/messaging/createTestBroker.js";
-import { BinName, runBin, spawnBin } from "../support/process/spawnBin.js";
+import { AppPart, BinName, runBin, spawnApp } from "../support/process/spawnBin.js";
 import { ChatType, startTelegramStub, TelegramStub } from "../support/telegram/startTelegramStub.js";
 import { waitFor } from "../support/waitFor.js";
 
-// Sign up through the real `bot` process, and `npm run notify` (M2). Telegram is a local stub.
+// Sign up through the real bot, and `npm run notify` (M2). Telegram is a local stub.
 
 const CHAT = 7_000_000_001;
 const ADMIN_CHAT = "-100200";
@@ -50,7 +50,7 @@ afterAll(async () => {
 async function talkToBot(
     messages: (Parameters<TelegramStub["receive"]>[0] | Parameters<TelegramStub["press"]>[0])[]
 ): Promise<unknown[]> {
-    const bot = spawnBin(BinName.Bot, [], env);
+    const bot = spawnApp([AppPart.Bot], env);
     const closed = once(bot, "close");
     const before = telegram.sent.length;
 
@@ -138,12 +138,12 @@ describe("bot", () => {
 
     test("stops with an error when another bot uses the same token", async () => {
         telegram.fail("getUpdates", { code: 409, description: "Conflict: terminated by other getUpdates request" });
-        const bot = spawnBin(BinName.Bot, [], env);
+        const bot = spawnApp([AppPart.Bot], env);
         expect(await once(bot, "close")).toEqual([1, null]);
     });
 
     test("stops cleanly while Telegram is unreachable", async () => {
-        const bot = spawnBin(BinName.Bot, [], { ...env, TELEGRAM_API_URL: "http://127.0.0.1:1" });
+        const bot = spawnApp([AppPart.Bot], { ...env, TELEGRAM_API_URL: "http://127.0.0.1:1" });
         const closed = once(bot, "close");
         let log = "";
         bot.stdout?.on("data", (chunk: Buffer) => (log += chunk.toString()));

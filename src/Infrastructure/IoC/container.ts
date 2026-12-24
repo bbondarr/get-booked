@@ -7,16 +7,7 @@ import { createPrismaClient, Database } from "../Sources/Storage/createPrismaCli
 import { Config, loadConfig, NodeEnv } from "./config.js";
 
 // Composition root (ts-structure-001, D26): manual wiring, no DI container.
-// Technology clients are created lazily so each process only opens what it uses.
-
-export enum ProcessName {
-    Api = "api",
-    Poller = "poller",
-    Worker = "worker",
-    Bot = "bot",
-    /** One-shot commands. */
-    Cli = "cli",
-}
+// Technology clients are created lazily, so only what is used gets opened.
 
 export interface Container {
     readonly config: Config;
@@ -30,12 +21,11 @@ export interface Container {
     close(): Promise<void>;
 }
 
-export function createContainer(processName: ProcessName): Container {
+export function createContainer(): Container {
     const config = loadConfig();
     const logger = PinoLogger.create({
         level: config.LOG_LEVEL,
         pretty: config.NODE_ENV === NodeEnv.Development,
-        process: processName,
     });
 
     let database: Database | undefined;
