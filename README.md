@@ -1,6 +1,10 @@
 # Get Booked
 
-Reads casting emails from a model's Gmail, stores each casting in Postgres, researches the brand with Claude and sends the model a Telegram message with a casting card, a brand summary and reference photos.
+A small app I'm building for my modelling gf to help her prepare better for her castings.
+
+Reads emails, researches the brand and sends the summary to a messenger of choice. More to come.
+
+Architected and designed by human, built by AI, reviewed and tested by human too.
 
 Design, decisions and open questions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/PLAN.md](docs/PLAN.md).
 Architecture: RDA, light version (D26), with the rules from the team's architecture docs.
@@ -67,7 +71,7 @@ Everything in containers:
 docker compose --profile app up --build --remove-orphans
 ```
 
-## Parts of the app (D47)
+## Parts of the app
 
 `src/bin/main.ts` runs all parts in one process. Each has a variable that switches it off:
 
@@ -82,7 +86,7 @@ All are on by default. To run without the bot, for example: `RUN_BOT=false npm r
 
 The bot and the poller must run only once, so run one replica of the whole app. To scale the API or the worker, start more replicas with `RUN_BOT=false` and `RUN_POLLER=false`.
 
-## Queues (D43)
+## Queues
 
 | Queue | Message | Handled by |
 |---|---|---|
@@ -95,7 +99,7 @@ A failed message is tried again after 1, 5 and 30 minutes (`RETRY_DELAYS_SECONDS
 
 Nothing empties the dead queues. Once the cause is fixed, run `ingest` (also for research) or `notify` again and delete the dead message in the RabbitMQ UI.
 
-## Layout (D26)
+## Layout
 
 ```text
 src/
@@ -128,4 +132,4 @@ npm run test:live         # TEMPORARY: samples/*.pdf through the real Claude API
 ```
 
 Integration and e2e tests need Docker running. They start their own Postgres and RabbitMQ and never use `.env`,
-the dev database or the real Claude API (D32). To filter: `npm run test:unit -- brandName`.
+the dev database or the real Claude API. To filter: `npm run test:unit -- brandName`.
