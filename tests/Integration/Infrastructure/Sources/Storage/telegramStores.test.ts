@@ -36,7 +36,12 @@ describe("PrismaModelRegistrationStore", () => {
 
         await expect(store.findSignUp(CHAT)).resolves.toBeNull();
         const id = await store.createModel({ chatId: CHAT, name: "Anna" });
-        await expect(store.findSignUp(CHAT)).resolves.toEqual({ modelId: id, agencyId: null, gmailAddress: null });
+        await expect(store.findSignUp(CHAT)).resolves.toEqual({
+            modelId: id,
+            agencyId: null,
+            gmailAddress: null,
+            gmailConnected: false,
+        });
 
         await store.saveAgency(id, agencyId);
         await expect(store.isGmailTaken("anna@gmail.com")).resolves.toBe(false);
@@ -46,6 +51,7 @@ describe("PrismaModelRegistrationStore", () => {
             modelId: id,
             agencyId,
             gmailAddress: "anna@gmail.com",
+            gmailConnected: false,
         });
         await expect(store.saveGmail(modelId, "anna@gmail.com")).rejects.toThrow();
     });

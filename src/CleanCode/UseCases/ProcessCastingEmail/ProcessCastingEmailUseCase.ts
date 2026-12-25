@@ -1,5 +1,6 @@
 import { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
 import { normalizeBrandName } from "../../Shared/Domain/brandName.js";
+import { emailDomain } from "../../Shared/Domain/emailAddress.js";
 import { localToInstant } from "../../Shared/Domain/localTime.js";
 import {
     BookingDocumentParserInterface,
@@ -177,12 +178,6 @@ export class ProcessCastingEmailUseCase {
 /** CastingMatchKey within one PDF; model and agency are the same for all its castings. */
 function matchKeyInPdf(draft: CastingDraft, firstSlot: CastingSlot | undefined): string {
     return JSON.stringify([draft.client.trim().toLowerCase(), draft.dateFrom, firstSlot?.startsAt.toISOString()]);
-}
-
-function emailDomain(address: string): string {
-    const match = /@([^@>\s]+)>?\s*$/.exec(address.trim());
-
-    return (match?.[1] ?? "").toLowerCase();
 }
 
 function splitLocal(local: string): [string, string] {

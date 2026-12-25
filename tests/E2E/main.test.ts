@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { createServer, AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, test } from "@jest/globals";
 import { createTestDatabase, TestDatabase } from "../support/database/createTestDatabase.js";
+import { startGoogleStub } from "../support/google/startGoogleStub.js";
 import { createTestBroker, TestBroker } from "../support/messaging/createTestBroker.js";
 import { AppPart, BinName, runBin, spawnApp, spawnBin } from "../support/process/spawnBin.js";
 import { startTelegramStub, TelegramStub } from "../support/telegram/startTelegramStub.js";
@@ -58,7 +59,9 @@ async function checkAndStop(app: ChildProcess, port: number, expected: readonly 
 
 test("runs everything in one process by default and stops cleanly on SIGTERM", async () => {
     const port = await freePort();
+    const google = await startGoogleStub();
     const app = spawnBin(BinName.Main, [], {
+        ...google.env,
         DATABASE_URL: database.url,
         RABBITMQ_URL: broker.url,
         API_PORT: String(port),
@@ -75,6 +78,7 @@ test("runs everything in one process by default and stops cleanly on SIGTERM", a
     ]);
 
     expect(log.match(/"Consuming"/g)).toHaveLength(4);
+    await google.close();
 });
 
 test("runs only the parts that are switched on", async () => {

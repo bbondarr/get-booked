@@ -25,25 +25,27 @@ enum ResearchStatus {
 
 /// A model (person) using the service. Everything is keyed by model id (N1, D5).
 model FashionModel {
-  id                    String   @id @default(uuid()) @db.Uuid
+  id                    String    @id @default(uuid()) @db.Uuid
   name                  String
-  timezone              String   @default("Europe/Rome") // D9
-  language              String   @default("en") // D25
-  telegramChatId        BigInt?  @unique // D40
+  timezone              String    @default("Europe/Rome") // D9
+  language              String    @default("en") // D25
+  telegramChatId        BigInt?   @unique // D40
   /// Agency and Gmail address are null until the model has entered them in the bot (D41).
-  agencyId              String?  @db.Uuid
-  /// Lower case. Typed by the model, so it is a claim until Google confirms it (M4).
-  gmailAddress          String?  @unique
+  agencyId              String?   @db.Uuid
+  /// Lower case. Typed by the model, so it is a claim until the mailbox is connected (D48).
+  gmailAddress          String?   @unique
   /// Encrypted at rest (D15, risks).
   googleRefreshTokenEnc String?
   /// Gmail history cursor for polling (D6).
   gmailHistoryId        String?
-  createdAt             DateTime @default(now()) @db.Timestamptz
-  updatedAt             DateTime @updatedAt @db.Timestamptz
+  /// Everything that arrived before this was read; used when Gmail has forgotten gmailHistoryId (D48).
+  gmailSyncedAt         DateTime? @db.Timestamptz
+  createdAt             DateTime  @default(now()) @db.Timestamptz
+  updatedAt             DateTime  @updatedAt @db.Timestamptz
 
-  agency        Agency?            @relation(fields: [agencyId], references: [id], onDelete: Restrict)
-  castings      Casting[]
-  sourceEmails  SourceEmail[]
+  agency       Agency?       @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  castings     Casting[]
+  sourceEmails SourceEmail[]
 
   @@map("models")
 }
@@ -112,7 +114,7 @@ model SourceEmail {
   receivedAt     DateTime @db.Timestamptz
   createdAt      DateTime @default(now()) @db.Timestamptz
 
-  model    FashionModel         @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  model    FashionModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
   castings Casting[]
 
   // Gmail message ids are unique per mailbox, not globally (N1).
@@ -152,12 +154,12 @@ model Casting {
   createdAt         DateTime       @default(now()) @db.Timestamptz
   updatedAt         DateTime       @updatedAt @db.Timestamptz
 
-  model        FashionModel         @relation(fields: [modelId], references: [id], onDelete: Cascade)
-  agency       Agency               @relation(fields: [agencyId], references: [id])
-  bookingAgent BookingAgent?        @relation(fields: [bookingAgentId], references: [id])
-  brand        Brand                @relation(fields: [brandId], references: [id])
+  model        FashionModel  @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  agency       Agency        @relation(fields: [agencyId], references: [id])
+  bookingAgent BookingAgent? @relation(fields: [bookingAgentId], references: [id])
+  brand        Brand         @relation(fields: [brandId], references: [id])
   // NoAction, not Restrict: deleting a model cascades to both tables in one statement.
-  sourceEmail  SourceEmail          @relation(fields: [sourceEmailId], references: [id], onDelete: NoAction)
+  sourceEmail  SourceEmail   @relation(fields: [sourceEmailId], references: [id], onDelete: NoAction)
   slots        CastingSlot[]
 
   // Matching (D29). Client is compared case-insensitively, so it can't use a plain index.

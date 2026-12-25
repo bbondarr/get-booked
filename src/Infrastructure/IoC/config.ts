@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { z } from "zod";
+import { KEY_BYTES } from "../Sources/Crypto/SecretBox.js";
 import { LogLevel } from "../Sources/Logging/PinoLogger.js";
 
 // The only place that reads the environment (ts-usecase-009, D15).
@@ -17,7 +18,15 @@ const optional = z
     .transform((value) => (value === "" ? undefined : value))
     .optional();
 
-const ConfigSchema = z.object({
+/** Set together or not at all: a half-configured Google client would fail only when a model connects. */
+const GOOGLE_VARIABLES = [
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "GOOGLE_REDIRECT_URI",
+    "TOKEN_ENCRYPTION_KEY",
+] as const;
+
+const BaseSchema = z.object({
     NODE_ENV: z.enum(NodeEnv).default(NodeEnv.Development),
     LOG_LEVEL: z.enum(LogLevel).default(LogLevel.Info),
     API_PORT: z.coerce.number().int().positive().default(3000),
@@ -44,12 +53,28 @@ const ConfigSchema = z.object({
     APIFY_TOKEN: optional,
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
+    /** Must end in /oauth/google/callback and be registered at the Google client. */
     GOOGLE_REDIRECT_URI: optional,
+    GOOGLE_TOKEN_URL: z.url().default("https://oauth2.googleapis.com/token"),
+    GMAIL_API_URL: z.url().default("https://gmail.googleapis.com"),
     TELEGRAM_BOT_TOKEN: optional,
     BOT_PASSWORD: optional,
     TELEGRAM_API_URL: z.url().default("https://api.telegram.org"),
     ADMIN_TELEGRAM_CHAT_ID: optional,
-    TOKEN_ENCRYPTION_KEY: optional,
+    TOKEN_ENCRYPTION_KEY: optional.refine(
+        (value) => value === undefined || Buffer.from(value, "base64").length === KEY_BYTES,
+        `Must be ${KEY_BYTES} bytes in base64: openssl rand -base64 ${KEY_BYTES}`
+    ),
+});
+
+const ConfigSchema = BaseSchema.superRefine((config, context) => {
+    if (!config.GOOGLE_CLIENT_ID && !config.GOOGLE_CLIENT_SECRET) {
+        return;
+    }
+
+    for (const variable of GOOGLE_VARIABLES.filter((name) => !config[name])) {
+        context.addIssue({ code: "custom", path: [variable], message: "Needed to connect Gmail" });
+    }
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

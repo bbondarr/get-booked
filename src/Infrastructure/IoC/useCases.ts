@@ -1,25 +1,31 @@
 import { AdminAlertsInterface } from "../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
+import { ConnectMailboxUseCase } from "../../CleanCode/UseCases/ConnectMailbox/ConnectMailboxUseCase.js";
 import { NotifyModelUseCase } from "../../CleanCode/UseCases/NotifyModel/NotifyModelUseCase.js";
 import { NotifyResearchUseCase } from "../../CleanCode/UseCases/NotifyResearch/NotifyResearchUseCase.js";
 import { ProcessCastingEmailUseCase } from "../../CleanCode/UseCases/ProcessCastingEmail/ProcessCastingEmailUseCase.js";
 import { RegisterModelUseCase } from "../../CleanCode/UseCases/RegisterModel/RegisterModelUseCase.js";
 import { ResearchBrandUseCase } from "../../CleanCode/UseCases/ResearchBrand/ResearchBrandUseCase.js";
 import { ResearchCastingUseCase } from "../../CleanCode/UseCases/ResearchCasting/ResearchCastingUseCase.js";
+import { SyncMailboxUseCase } from "../../CleanCode/UseCases/SyncMailbox/SyncMailboxUseCase.js";
 import { AnthropicBrandPhotoLabeller } from "../Sources/Anthropic/AnthropicBrandPhotoLabeller.js";
 import { AnthropicBrandResearcher } from "../Sources/Anthropic/AnthropicBrandResearcher.js";
 import { AnthropicBrandResolver } from "../Sources/Anthropic/AnthropicBrandResolver.js";
 import { FashionBookingPdfParser } from "../Sources/BookingPdf/FashionBookingPdfParser.js";
 import { PublicWebClient } from "../Sources/BrandSite/PublicWebClient.js";
 import { WebBrandSite } from "../Sources/BrandSite/WebBrandSite.js";
+import { SecretBox } from "../Sources/Crypto/SecretBox.js";
+import { GoogleOAuth, GoogleSettings } from "../Sources/Gmail/GoogleOAuth.js";
 import { ApifyInstagramProfiles, NoInstagramProfiles } from "../Sources/Instagram/ApifyInstagramProfiles.js";
 import { PrismaBrandStore } from "../Sources/Storage/PrismaBrandStore.js";
 import { PrismaCastingResearchStore } from "../Sources/Storage/PrismaCastingResearchStore.js";
 import { PrismaCastingStore } from "../Sources/Storage/PrismaCastingStore.js";
+import { PrismaMailboxStore } from "../Sources/Storage/PrismaMailboxStore.js";
 import { PrismaModelRegistrationStore } from "../Sources/Storage/PrismaModelRegistrationStore.js";
 import { PrismaNotificationStore } from "../Sources/Storage/PrismaNotificationStore.js";
 import { createTelegramApi, TelegramSettings } from "../Sources/Telegram/createTelegramApi.js";
 import { NoAdminAlerts, TelegramAdminAlerts } from "../Sources/Telegram/TelegramAdminAlerts.js";
 import { TelegramCastingMessenger } from "../Sources/Telegram/TelegramCastingMessenger.js";
+import { TelegramMailboxMessenger } from "../Sources/Telegram/TelegramMailboxMessenger.js";
 import { TelegramResearchMessenger } from "../Sources/Telegram/TelegramResearchMessenger.js";
 import { Container } from "./container.js";
 
@@ -74,11 +80,65 @@ function requireTelegramApi(container: Container) {
     return createTelegramApi(settings);
 }
 
+/** null until the Google client is set up; config.ts makes sure that the four variables come together. */
+export function googleSettings({ config }: Container): (GoogleSettings & { readonly encryptionKey: string }) | null {
+    const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, TOKEN_ENCRYPTION_KEY } = config;
+
+    return GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && GOOGLE_REDIRECT_URI && TOKEN_ENCRYPTION_KEY
+        ? {
+              clientId: GOOGLE_CLIENT_ID,
+              clientSecret: GOOGLE_CLIENT_SECRET,
+              redirectUri: GOOGLE_REDIRECT_URI,
+              tokenUrl: config.GOOGLE_TOKEN_URL,
+              gmailApiUrl: config.GMAIL_API_URL,
+              encryptionKey: TOKEN_ENCRYPTION_KEY,
+          }
+        : null;
+}
+
+function requireGoogle(container: Container): { readonly google: GoogleOAuth; readonly box: SecretBox } {
+    const settings = googleSettings(container);
+
+    if (!settings) {
+        throw new Error("GOOGLE_CLIENT_ID is not set");
+    }
+
+    const box = new SecretBox(Buffer.from(settings.encryptionKey, "base64"));
+
+    return { google: new GoogleOAuth(settings, box), box };
+}
+
+export function createConnectMailbox(container: Container): ConnectMailboxUseCase {
+    const { google, box } = requireGoogle(container);
+
+    return new ConnectMailboxUseCase(
+        google,
+        new PrismaMailboxStore(container.database(), box),
+        container.logger.withContext({ useCase: "ConnectMailbox" })
+    );
+}
+
+/** Keep one instance per process: it counts failures. */
+export function createSyncMailbox(container: Container): SyncMailboxUseCase {
+    const { google, box } = requireGoogle(container);
+
+    return new SyncMailboxUseCase(
+        google,
+        new PrismaMailboxStore(container.database(), box),
+        container.publisher(),
+        google,
+        new TelegramMailboxMessenger(requireTelegramApi(container)),
+        createAdminAlerts(container),
+        container.logger.withContext({ useCase: "SyncMailbox" })
+    );
+}
+
 /** Keep one instance per process: it counts wrong passwords. */
 export function createRegisterModel(container: Container): RegisterModelUseCase {
     return new RegisterModelUseCase(
         container.config.BOT_PASSWORD ?? null,
         new PrismaModelRegistrationStore(container.database()),
+        googleSettings(container) ? requireGoogle(container).google : null,
         container.logger.withContext({ useCase: "RegisterModel" })
     );
 }

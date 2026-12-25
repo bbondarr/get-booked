@@ -20,7 +20,27 @@ test("runs every part unless it is switched off", () => {
     });
 });
 
+const google = {
+    GOOGLE_CLIENT_ID: "id",
+    GOOGLE_CLIENT_SECRET: "secret",
+    GOOGLE_REDIRECT_URI: "http://localhost:3000/oauth/google/callback",
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
+};
+
+test("takes a complete Google client, and needs none", () => {
+    expect(loadConfig({ ...required, ...google })).toMatchObject(google);
+    // As in .env.example: the redirect address is filled in before the client exists.
+    expect(() => loadConfig({ ...required, GOOGLE_REDIRECT_URI: google.GOOGLE_REDIRECT_URI })).not.toThrow();
+});
+
 test.each([
+    ["a Google client without an encryption key", { ...required, ...google, TOKEN_ENCRYPTION_KEY: "" }, "TOKEN_ENC"],
+    [
+        "a Google client without its secret",
+        { ...required, ...google, GOOGLE_CLIENT_SECRET: "" },
+        "GOOGLE_CLIENT_SECRET",
+    ],
+    ["an encryption key of the wrong length", { ...required, TOKEN_ENCRYPTION_KEY: "abc" }, "TOKEN_ENCRYPTION_KEY"],
     ["a missing DATABASE_URL", { RABBITMQ_URL: required.RABBITMQ_URL }, "DATABASE_URL"],
     ["a non-numeric port", { ...required, API_PORT: "http" }, "API_PORT"],
     ["a RUN flag that is not a boolean", { ...required, RUN_API: "maybe" }, "RUN_API"],

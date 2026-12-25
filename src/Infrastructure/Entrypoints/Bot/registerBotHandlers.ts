@@ -23,6 +23,10 @@ const REGISTER_REPLIES: Record<RegisterModelStatus, string> = {
     [RegisterModelStatus.InvalidGmail]: "That is not a Gmail address. Please send it like this: name@gmail.com",
     [RegisterModelStatus.GmailTaken]:
         "This Gmail address is already used by another model. Please send a different one.",
+    [RegisterModelStatus.GmailConnectNeeded]:
+        "Almost done! Please connect your Gmail, so that I can find your agency's emails in it. " +
+        "Google will warn that it hasn't verified this app: choose Advanced, then continue, and allow reading emails.\n\n" +
+        "Wrong address? Just send me the right one.",
     [RegisterModelStatus.Registered]: "✅ You're signed up. New castings will arrive in this chat.",
     [RegisterModelStatus.AlreadyRegistered]: "✅ You're signed up. New castings will arrive in this chat.",
 };
@@ -47,16 +51,8 @@ export function registerBotHandlers(bot: Bot, dependencies: BotDependencies): vo
             action,
         });
 
-        await context.reply(
-            REGISTER_REPLIES[result.status],
-            "agencies" in result
-                ? {
-                      reply_markup: InlineKeyboard.from(
-                          result.agencies.map(({ id, name }) => [InlineKeyboard.text(name, `agency:${id}`)])
-                      ),
-                  }
-                : {}
-        );
+        const buttons = buttonsFor(result);
+        await context.reply(REGISTER_REPLIES[result.status], buttons ? { reply_markup: buttons } : {});
     };
 
     // Private chats only: in a group, every member would see the model's castings.
@@ -91,6 +87,18 @@ export function registerBotHandlers(bot: Bot, dependencies: BotDependencies): vo
             logger.warning("Could not reply about a failed update", { error: toLoggableError(failure) });
         }
     });
+}
+
+function buttonsFor(result: RegisterModelResult): InlineKeyboard | null {
+    if (result.status === RegisterModelStatus.AgencyNeeded) {
+        return InlineKeyboard.from(result.agencies.map(({ id, name }) => [InlineKeyboard.text(name, `agency:${id}`)]));
+    }
+
+    if (result.status === RegisterModelStatus.GmailConnectNeeded) {
+        return new InlineKeyboard().url("Connect Gmail", result.connectUrl);
+    }
+
+    return null;
 }
 
 interface TelegramUser {

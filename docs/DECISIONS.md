@@ -469,6 +469,22 @@ a brand summary and a few reference photos.
 - **Consequence:** the parts fail together. A wrong bot token, or a second bot with the same one, stops the whole app with an error, after the messages in progress are finished. A restart also restarts everything.
 - **Logs** no longer have a `process` field.
 
+### D48 — M4 implementation choices (2026-12-24)
+- **Google's rules (checked 2026-12-24, closes the open point of D6):** refresh tokens expire after 7 days only while the app is in *Testing*. *In production* but unverified is allowed below 100 users, who see a warning screen. A token also ends when the owner withdraws it, changes the password, or does not use it for 6 months. Google's *Personal mode* has no warning, but works only for the account that created the project, so it does not fit several models (N1).
+- **No `googleapis` package:** plain `fetch` with zod, because only a few addresses are needed.
+- **Connect link:** the bot sends Google's consent address itself, as the last step of sign-up. Its `state` holds the model id and is encrypted, so it cannot be made up; it is valid for 24 hours. Nothing is stored for it.
+- **The account must match** the address from sign-up (D41); dots and `googlemail.com` do not count as a difference. Until Gmail is connected, sending the bot another address replaces the first one.
+- **The permission is checked** after the consent, because Google lets the owner leave it unticked.
+- **First connection starts at the present:** castings from before are not sent. Connecting again continues at the old position, so nothing is missed in between.
+- **Privacy:** Gmail's history lists every new message. For each one only the sender is requested; the rest is read only for agency domains (D13). Spam and trash are skipped, so a casting that Gmail puts into spam is missed.
+- **Position:** `gmailHistoryId`, moved after each casting email is in the queue. Gmail keeps the history for about a week; after a longer break the new column `gmailSyncedAt` tells from when to search instead.
+- **Several PDFs in one email** become one `email.received` each; the ids of the later ones end in `#2`, `#3`. A PDF over 10 MB does not fit into a queue message: it is skipped and the admin gets an alert.
+- **Lost access:** the model gets a new link, then the mailbox is disconnected and the admin gets an alert. If the message to the model fails, everything is tried again at the next check. Other failures are repeated at every check, and the admin gets one alert after 3 in a row.
+- **Encryption:** AES-256-GCM, tied to the model id. A wrong `TOKEN_ENCRYPTION_KEY` is an error, not lost access, so that a mistake in the environment does not disconnect everybody. After a lost key, set `models.googleRefreshTokenEnc` to null; the bot then hands out new links.
+- **Without a Google client** sign-up ends with the address and the poller is idle. The poller also needs the bot token, to reach the model when access is lost.
+- **On a laptop** the redirect address is `localhost`, so the link has to be opened on that computer.
+- **Not built:** asking the model about a casting PDF from an unknown sender (D13) stays in M6.
+
 ---
 
 ## 5. Sample PDF — field map (`Att_GoSee.pdf`)
@@ -490,7 +506,7 @@ a brand summary and a few reference photos.
 
 ## 6. Data model sketch (not final)
 
-- `models` — id, name, timezone, language (default `en`), telegram_chat_id, agency_id, gmail_address (D41), google_refresh_token (encrypted), gmail_history_id
+- `models` — id, name, timezone, language (default `en`), telegram_chat_id, agency_id, gmail_address (D41), google_refresh_token (encrypted), gmail_history_id, gmail_synced_at (D48)
 - `agencies` — id, name, email_domain (e.g. `fashionmodel.it`), template
 - `booking_agents` — id, agency_id, name, email(s); upsert
 - `brands` — id, name, normalized_name, website, instagram_handle, research jsonb, researched_at; upsert
@@ -525,13 +541,13 @@ a brand summary and a few reference photos.
 - **TODO — Kubernetes deployment** (after the MVP): manifests or Helm for app processes, Postgres, RabbitMQ; secrets; singleton poller/bot; see D15.
 - **TODO — LLM fallback for unknown PDF templates**, only when a second agency/template appears (D20). Fields extracted this way are marked "unverified" on the card.
 - **Verified 2026-12-21:** Haiku 5.5 supports the web search tool (docs list `claude-haiku-5-5`); `arnavmq` 0.18.1 is maintained (bringg, updated Oct 2026); Prisma 7 uses the query compiler — no query-engine binary at runtime (D23).
-- **Still to verify:** Google's current rules for unverified apps with `gmail.readonly` (D6), when connecting Gmail.
+- **Verified 2026-12-24:** Google's current rules for unverified apps with `gmail.readonly` (D6), see D48.
 
 ## 8. Risks
 
 - Instagram blocks logged-out scraping; follower counts may be stale or unavailable.
 - Brand sites may need JavaScript to render images → upgrade path: Claude Agent SDK + Playwright.
-- Google OAuth 7-day token expiry while the app is in Testing.
+- Google OAuth 7-day token expiry while the app is in Testing → publish it (D48).
 - Wrong brand resolution → wrong research sent to the model (mitigated by confidence threshold).
 - Booking-software template changes break the deterministic parser → mitigated by the admin alert on the first failed PDF (D24); tests use generated PDFs, so they do not catch it (D32); later: LLM fallback.
 - Laptop runtime (D15): nothing runs while it sleeps → castings arrive late (not lost).

@@ -8,3 +8,14 @@ export function parseGmailAddress(text: string): string | null {
 
     return GMAIL.test(address) ? address : null;
 }
+
+/** Google ignores dots and treats both domains as one, so `anna.b@gmail.com` and `annab@googlemail.com` are one account. */
+export function isSameGmailAccount(first: string, second: string): boolean {
+    return accountName(first) === accountName(second);
+}
+
+function accountName(address: string): string {
+    const [name = "", domain = ""] = address.trim().toLowerCase().split("@");
+
+    return domain === "gmail.com" || domain === "googlemail.com" ? name.replaceAll(".", "") : `${name}@${domain}`;
+}

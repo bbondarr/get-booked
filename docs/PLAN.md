@@ -13,7 +13,7 @@ Build **vertical slices**: each milestone ends with something you can run and se
 5. **Brand research comes after real use starts.** It's the most open-ended part and doesn't block anything else.
 
 ```text
-M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram 🟡 → M3 Queues 🟡 → M4 Gmail (real use starts) → M5 Brand research 🟡 → M6 Hardening → MVP done
+M0 Scaffold ✅ → M1 PDF → casting 🟡 → M2 Telegram 🟡 → M3 Queues 🟡 → M4 Gmail 🟡 (real use starts) → M5 Brand research 🟡 → M6 Hardening → MVP done
 ```
 
 ## Working rules
@@ -102,6 +102,8 @@ Done: project layout, tooling, Postgres/RabbitMQ in compose, Prisma schema + fir
 2. **Gmail source:** list messages with `from:@fashionmodel.it has:attachment filename:pdf` via `history.list`, download the PDF attachment.
 3. **`SyncMailbox` use case** in `poller` (D6, D13): for each model with a connected mailbox, fetch new messages since `gmailHistoryId`, store the source email, publish `email.received`, advance the cursor.
 4. **Token expiry or revocation** (D24): alert the admin and send the model a new connect link.
+
+**Status (2026-12-24):** built (D48), on branch `m4-gmail`, tested against a local stand-in for Google. Google's rules are checked: the app must be *In production*, verification is not needed below 100 users. **Open:** the Google Cloud project and client (README, "Connect Gmail"), then a live run with a real mailbox.
 
 **Done when:** you connect your Gmail once, a booker's casting email arrives, and the card reaches Telegram on its own. Closing the laptop and reopening it catches up on missed emails (D15). **From here, use it daily** and collect every odd PDF into `samples/`.
 
