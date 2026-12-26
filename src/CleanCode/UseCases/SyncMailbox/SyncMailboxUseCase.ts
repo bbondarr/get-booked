@@ -168,7 +168,7 @@ export class SyncMailboxUseCase {
             if (pdf.sizeBytes > MAX_PDF_BYTES) {
                 const error = new PdfTooLargeException(pdf.sizeBytes);
                 this.logger.error("PDF skipped", { modelId, messageId: id, error });
-                await this.alerts.send({ step: "PDF skipped", reference: `Email ${id}`, error });
+                await this.alerts.sendAlert({ step: "PDF skipped", reference: `Email ${id}`, error });
                 continue;
             }
 
@@ -197,7 +197,7 @@ export class SyncMailboxUseCase {
         await this.messenger.sendReconnectRequest(chatId, this.links.connectLink({ modelId, gmailAddress }));
         await this.store.disconnect(modelId);
         this.logger.error("Gmail disconnected", { modelId, error });
-        await this.alerts.send({ step: "Gmail disconnected", reference: `Model ${modelId}`, error });
+        await this.alerts.sendAlert({ step: "Gmail disconnected", reference: `Model ${modelId}`, error });
     }
 
     private async handleFailure(modelId: string, error: unknown): Promise<void> {
@@ -206,7 +206,7 @@ export class SyncMailboxUseCase {
         this.logger.error("Mailbox not checked, will be tried again", { modelId, failures, error });
 
         if (failures === FAILURES_BEFORE_ALERT) {
-            await this.alerts.send({ step: "Mailbox not checked", reference: `Model ${modelId}`, error });
+            await this.alerts.sendAlert({ step: "Mailbox not checked", reference: `Model ${modelId}`, error });
         }
     }
 }

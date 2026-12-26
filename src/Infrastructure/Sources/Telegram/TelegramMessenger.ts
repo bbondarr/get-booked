@@ -1,18 +1,43 @@
-import { GrammyError, InputMediaBuilder, Api } from "grammy";
+import { Api, GrammyError, InlineKeyboard, InputMediaBuilder } from "grammy";
+import { AdminAlert, AdminAlertsInterface } from "../../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
 import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
+import { CastingMessengerInterface } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.contracts.js";
+import { CastingCard } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
 import {
     ResearchMessengerInterface,
     ResearchReply,
 } from "../../../CleanCode/UseCases/NotifyResearch/notifyResearch.contracts.js";
 import { BrandPhoto } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+import { MailboxMessengerInterface } from "../../../CleanCode/UseCases/SyncMailbox/syncMailbox.contracts.js";
+import { castingCardHtml } from "./castingCardHtml.js";
 import { callTelegram, toLoggableError } from "./createTelegramApi.js";
 import { photoCaption, researchReplyHtml } from "./researchReplyHtml.js";
 
-export class TelegramResearchMessenger implements ResearchMessengerInterface {
+/** Telegram allows 4096 characters per message; database errors can be longer. */
+const MAX_ERROR_LENGTH = 1000;
+
+/** Everything the app sends by itself: messages to models and alerts to the admin chat. The bot's answers are in Entrypoints/Bot. */
+export class TelegramMessenger
+    implements CastingMessengerInterface, ResearchMessengerInterface, MailboxMessengerInterface, AdminAlertsInterface
+{
     constructor(
         private readonly api: Api,
+        /** null when none is configured; alerts are then only logged. */
+        private readonly adminChatId: string | null,
         private readonly logger: LoggerInterface
     ) {}
+
+    async sendCard(chatId: number, card: CastingCard): Promise<number> {
+        const message = await callTelegram(() =>
+            this.api.sendMessage(chatId, castingCardHtml(card), {
+                parse_mode: "HTML",
+                // A map preview would be larger than the card itself.
+                link_preview_options: { is_disabled: true },
+            })
+        );
+
+        return message.message_id;
+    }
 
     /**
      * Photos first: they are the part that fails most, and as long as nothing was sent, a retry repeats nothing.
@@ -32,6 +57,35 @@ export class TelegramResearchMessenger implements ResearchMessengerInterface {
         );
 
         return message.message_id;
+    }
+
+    async sendReconnectRequest(chatId: number, connectUrl: string): Promise<void> {
+        await callTelegram(() =>
+            this.api.sendMessage(
+                chatId,
+                "⚠️ I can't read your Gmail any more, so new castings will not arrive. " +
+                    "Please connect it again. Castings sent in the meantime will follow.",
+                { reply_markup: new InlineKeyboard().url("Connect Gmail", connectUrl) }
+            )
+        );
+    }
+
+    async sendAlert({ step, reference, error }: AdminAlert): Promise<void> {
+        if (this.adminChatId === null) {
+            this.logger.warning("Admin alert not sent: no admin chat configured", { step, reference });
+
+            return;
+        }
+
+        const reason = (error instanceof Error ? error.message : String(error)).slice(0, MAX_ERROR_LENGTH);
+
+        try {
+            await this.api.sendMessage(this.adminChatId, `⚠️ ${step}\n${reason}\n${reference}`, {
+                link_preview_options: { is_disabled: true },
+            });
+        } catch (failure) {
+            this.logger.error("Could not send an admin alert", { step, reference, error: toLoggableError(failure) });
+        }
     }
 
     /** Returns the photos that Telegram accepted. */
@@ -64,7 +118,8 @@ export class TelegramResearchMessenger implements ResearchMessengerInterface {
         return accepted;
     }
 
-    /** false when Telegram refuses the photos themselves. @throws on any other failure. */
+    // false when Telegram fails to accept the photos (url blocked for tg, site answering too long, etc)
+    // throws on any other failure.
     private async isAccepted(send: () => Promise<unknown>): Promise<boolean> {
         try {
             await send();

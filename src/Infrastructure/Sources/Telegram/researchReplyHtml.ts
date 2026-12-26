@@ -9,9 +9,9 @@ import {
 } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { escapeHtml, shorten } from "./html.js";
 
-// The brand research reply (D17) in Telegram's HTML. English only (D25).
+// The brand research reply in Telegram's HTML. English only for now.
+// Because it's the simplest way to get bold text and links
 
-/** Telegram allows 4096 characters per message; at most four texts of this length are shown. */
 const MAX_TEXT_LENGTH = 600;
 
 /** `null` = the brand could not be researched. */

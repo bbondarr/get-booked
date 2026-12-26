@@ -23,10 +23,8 @@ import { PrismaMailboxStore } from "../Sources/Storage/PrismaMailboxStore.js";
 import { PrismaModelRegistrationStore } from "../Sources/Storage/PrismaModelRegistrationStore.js";
 import { PrismaNotificationStore } from "../Sources/Storage/PrismaNotificationStore.js";
 import { createTelegramApi, TelegramSettings } from "../Sources/Telegram/createTelegramApi.js";
-import { NoAdminAlerts, TelegramAdminAlerts } from "../Sources/Telegram/TelegramAdminAlerts.js";
-import { TelegramCastingMessenger } from "../Sources/Telegram/TelegramCastingMessenger.js";
-import { TelegramMailboxMessenger } from "../Sources/Telegram/TelegramMailboxMessenger.js";
-import { TelegramResearchMessenger } from "../Sources/Telegram/TelegramResearchMessenger.js";
+import { NoAdminAlerts } from "../Sources/Telegram/NoAdminAlerts.js";
+import { TelegramMessenger } from "../Sources/Telegram/TelegramMessenger.js";
 import { Container } from "./container.js";
 
 // Use-case factories (ts-structure-001): the only place that picks implementations for contracts.
@@ -70,14 +68,18 @@ export function telegramSettings({ config }: Container): TelegramSettings | null
     return config.TELEGRAM_BOT_TOKEN ? { token: config.TELEGRAM_BOT_TOKEN, apiUrl: config.TELEGRAM_API_URL } : null;
 }
 
-function requireTelegramApi(container: Container) {
+function requireTelegram(container: Container): TelegramMessenger {
     const settings = telegramSettings(container);
 
     if (!settings) {
         throw new Error("TELEGRAM_BOT_TOKEN is not set");
     }
 
-    return createTelegramApi(settings);
+    return new TelegramMessenger(
+        createTelegramApi(settings),
+        container.config.ADMIN_TELEGRAM_CHAT_ID ?? null,
+        container.logger
+    );
 }
 
 /** null until the Google client is set up; config.ts makes sure that the four variables come together. */
@@ -121,14 +123,15 @@ export function createConnectMailbox(container: Container): ConnectMailboxUseCas
 /** Keep one instance per process: it counts failures. */
 export function createSyncMailbox(container: Container): SyncMailboxUseCase {
     const { google, box } = requireGoogle(container);
+    const telegram = requireTelegram(container);
 
     return new SyncMailboxUseCase(
         google,
         new PrismaMailboxStore(container.database(), box),
         container.publisher(),
         google,
-        new TelegramMailboxMessenger(requireTelegramApi(container)),
-        createAdminAlerts(container),
+        telegram,
+        telegram,
         container.logger.withContext({ useCase: "SyncMailbox" })
     );
 }
@@ -146,27 +149,20 @@ export function createRegisterModel(container: Container): RegisterModelUseCase 
 export function createNotifyModel(container: Container): NotifyModelUseCase {
     return new NotifyModelUseCase(
         new PrismaNotificationStore(container.database()),
-        new TelegramCastingMessenger(requireTelegramApi(container)),
+        requireTelegram(container),
         container.publisher(),
         container.logger.withContext({ useCase: "NotifyModel" })
     );
 }
 
 export function createNotifyResearch(container: Container): NotifyResearchUseCase {
-    const logger = container.logger.withContext({ useCase: "NotifyResearch" });
-
     return new NotifyResearchUseCase(
         new PrismaCastingResearchStore(container.database()),
-        new TelegramResearchMessenger(requireTelegramApi(container), logger),
-        logger
+        requireTelegram(container),
+        container.logger.withContext({ useCase: "NotifyResearch" })
     );
 }
 
 export function createAdminAlerts(container: Container): AdminAlertsInterface {
-    const settings = telegramSettings(container);
-    const chatId = container.config.ADMIN_TELEGRAM_CHAT_ID;
-
-    return settings && chatId
-        ? new TelegramAdminAlerts(createTelegramApi(settings), chatId, container.logger)
-        : new NoAdminAlerts(container.logger);
+    return telegramSettings(container) ? requireTelegram(container) : new NoAdminAlerts(container.logger);
 }

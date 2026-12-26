@@ -10,5 +10,5 @@ export interface AdminAlert {
 
 export interface AdminAlertsInterface {
     /** Never throws: a failing alert must not hide the failure it reports. */
-    send(alert: AdminAlert): Promise<void>;
+    sendAlert(alert: AdminAlert): Promise<void>;
 }

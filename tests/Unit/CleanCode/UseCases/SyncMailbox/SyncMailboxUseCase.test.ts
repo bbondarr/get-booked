@@ -129,7 +129,7 @@ beforeEach(() => {
         { connectLink: ({ modelId, gmailAddress }) => `link:${modelId}:${gmailAddress}` },
         { sendReconnectRequest: (chat, url) => sendReconnectRequest(chat, url) },
         {
-            send: (alert) => {
+            sendAlert: (alert) => {
                 alerts.push(alert);
 
                 return Promise.resolve();

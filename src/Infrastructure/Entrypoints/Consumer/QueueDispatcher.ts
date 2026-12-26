@@ -90,6 +90,6 @@ export class QueueDispatcher<Message> {
         const { queue } = this.consumer;
         await this.failedMessages.deadLetter(queue, body, failedAttempts, error);
         this.logger.error("Message moved to the dead-letter queue", { queue, ...failure, failedAttempts, error });
-        await this.alerts.send({ ...failure, error });
+        await this.alerts.sendAlert({ ...failure, error });
     }
 }
