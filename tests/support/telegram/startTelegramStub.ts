@@ -15,7 +15,7 @@ export interface TelegramStub {
     /** Pass as TELEGRAM_API_URL to the code under test. */
     readonly url: string;
     readonly calls: readonly TelegramCall[];
-    /** Messages the bot sent. */
+    /** Messages the bot sent. The HTML of a rich message is in `text` too. */
     readonly sent: readonly Record<string, unknown>[];
     /** A message somebody writes to the bot. */
     receive(message: { readonly chatId: number; readonly text: string; readonly chatType?: ChatType }): void;
@@ -71,8 +71,9 @@ export async function startTelegramStub(): Promise<TelegramStub> {
             } else {
                 poll = response; // Long poll: stays open until something arrives.
             }
-        } else if (method === "sendMessage") {
-            sent.push(payload);
+        } else if (method === "sendMessage" || method === "sendRichMessage") {
+            const richMessage = payload["rich_message"] as { html: string } | undefined;
+            sent.push(richMessage ? { ...payload, text: richMessage.html } : payload);
             answer(response, { message_id: 100 + sent.length, date: 0, chat: { id: payload["chat_id"] } });
         } else {
             answer(response, true);

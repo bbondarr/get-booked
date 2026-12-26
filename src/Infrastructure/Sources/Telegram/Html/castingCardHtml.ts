@@ -1,5 +1,5 @@
-import { calendarDate } from "../../../CleanCode/Shared/Domain/localTime.js";
-import { CastingCard, CastingCardSlot } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
+import { calendarDate } from "../../../../CleanCode/Shared/Domain/localTime.js";
+import { CastingCard, CastingCardSlot } from "../../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
 import { escapeHtml, shorten } from "./html.js";
 
 // The casting card (D17, D19) in Telegram's HTML. English only (D25).

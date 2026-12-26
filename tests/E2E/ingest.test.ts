@@ -87,7 +87,7 @@ async function start(overrides: Record<string, string> = {}): Promise<RunningWor
 const toModel = (start: string) =>
     telegram.sent.filter((message) => message["chat_id"] === CHAT && String(message["text"]).startsWith(start));
 const cards = () => toModel("📍");
-const replies = () => toModel("🔎");
+const replies = () => toModel("<p>🔎");
 const alerts = () => telegram.sent.filter((message) => message["chat_id"] === ADMIN_CHAT);
 const emailsStored = async (count: number) => waitFor(async () => (await database.db.sourceEmail.count()) === count);
 const calls = (method: string) => telegram.calls.filter((call) => call.method === method).length;
