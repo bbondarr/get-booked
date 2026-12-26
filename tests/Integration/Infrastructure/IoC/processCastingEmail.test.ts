@@ -27,7 +27,7 @@ beforeAll(async () => {
 beforeEach(async () => {
     await database.clear();
     await seedAgencies(database.db);
-    ({ id: modelId } = await database.db.fashionModel.create({ data: { name: "Test Model" } }));
+    ({ id: modelId } = await database.db.fashionModel.create({ data: { name: "Test Model", telegramChatId: 1n } }));
 });
 afterAll(() => database.close());
 
@@ -48,6 +48,8 @@ function setUp(reply: () => MockReply = () => ({ body: brandMessage("Rosso Prezi
             RABBITMQ_URL: "amqp://unused.invalid",
             GMAIL_POLL_INTERVAL_SECONDS: 180,
             RETRY_DELAYS_SECONDS: [1],
+            GOOGLE_TOKEN_URL: "http://unused.invalid",
+            GMAIL_API_URL: "http://unused.invalid",
             TELEGRAM_API_URL: "http://unused.invalid",
         },
         logger: new SilentLogger(),

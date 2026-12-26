@@ -21,12 +21,12 @@ describe("QueueDispatcher", () => {
     const handle = jest.fn<(input: { readonly castingId: string }) => Promise<unknown>>();
     const retry = jest.fn<FailedMessagesInterface["retry"]>();
     const deadLetter = jest.fn<FailedMessagesInterface["deadLetter"]>();
-    const send = jest.fn<AdminAlertsInterface["send"]>();
+    const sendAlert = jest.fn<AdminAlertsInterface["sendAlert"]>();
     const dispatcher = new QueueDispatcher(
         castingCardConsumer(handle),
         { retry, deadLetter },
         [60, 300, 1800],
-        { send },
+        { sendAlert },
         new SilentLogger()
     );
 
@@ -34,7 +34,7 @@ describe("QueueDispatcher", () => {
         handle.mockReset().mockResolvedValue(NotifyModelResult.Sent);
         retry.mockReset().mockResolvedValue();
         deadLetter.mockReset().mockResolvedValue();
-        send.mockReset().mockResolvedValue();
+        sendAlert.mockReset().mockResolvedValue();
     });
 
     test("passes a valid message on and does nothing else", async () => {
@@ -53,7 +53,7 @@ describe("QueueDispatcher", () => {
         await dispatcher.dispatch(message, earlier);
         expect(retry.mock.calls).toEqual([[QueueName.NotifyModel, message, earlier + 1, delay]]);
         expect(deadLetter).not.toHaveBeenCalled();
-        expect(send).not.toHaveBeenCalled();
+        expect(sendAlert).not.toHaveBeenCalled();
     });
 
     test("gives up after the third retry and alerts the admin", async () => {
@@ -62,7 +62,7 @@ describe("QueueDispatcher", () => {
         await dispatcher.dispatch(message, 3);
         expect(retry).not.toHaveBeenCalled();
         expect(deadLetter.mock.calls).toEqual([[QueueName.NotifyModel, message, 4, error]]);
-        expect(send.mock.calls).toEqual([[{ ...failure, error }]]);
+        expect(sendAlert.mock.calls).toEqual([[{ ...failure, error }]]);
     });
 
     test("gives up at once on a business exception", async () => {
@@ -71,7 +71,7 @@ describe("QueueDispatcher", () => {
         await dispatcher.dispatch(message, 0);
         expect(retry).not.toHaveBeenCalled();
         expect(deadLetter).toHaveBeenCalledTimes(1);
-        expect(send.mock.calls).toEqual([[{ ...failure, error }]]);
+        expect(sendAlert.mock.calls).toEqual([[{ ...failure, error }]]);
     });
 
     test("runs the consumer's last step only when giving up, before the message is moved", async () => {
@@ -85,7 +85,7 @@ describe("QueueDispatcher", () => {
             { ...castingCardConsumer(handle), onGivenUp },
             { retry, deadLetter },
             [60],
-            { send },
+            { sendAlert },
             new SilentLogger()
         );
         await last.dispatch(message, 0);
@@ -99,7 +99,7 @@ describe("QueueDispatcher", () => {
         await dispatcher.dispatch({ castingId: 5 }, 0);
         expect(handle).not.toHaveBeenCalled();
         expect(deadLetter).toHaveBeenCalledTimes(1);
-        expect(send).toHaveBeenCalledWith(expect.objectContaining({ step: "Invalid queue message" }));
+        expect(sendAlert).toHaveBeenCalledWith(expect.objectContaining({ step: "Invalid queue message" }));
     });
 
     test("fails when the message cannot be moved, so that it goes back to its queue", async () => {

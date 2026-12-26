@@ -53,7 +53,6 @@ describe("NotifyResearchUseCase", () => {
     test.each<[NotifyResearchResult, string, Partial<ResearchNotification>]>([
         [NotifyResearchResult.NotReady, "the card was not sent", { cardMessageId: null }],
         [NotifyResearchResult.NotReady, "the research has no result", { outcome: null }],
-        [NotifyResearchResult.NotReady, "the model has no chat", { chatId: null }],
         [NotifyResearchResult.AlreadySent, "it was sent before", { replyMessageId: 102 }],
     ])("answers %s when %s", async (result, _reason, change) => {
         findResearchNotification.mockResolvedValue({ ...ready, ...change });

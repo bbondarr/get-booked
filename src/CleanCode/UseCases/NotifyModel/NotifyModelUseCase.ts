@@ -36,12 +36,6 @@ export class NotifyModelUseCase {
             return NotifyModelResult.AlreadySent;
         }
 
-        if (chatId === null) {
-            this.logger.warning("Casting card not sent: the model has no Telegram chat", { castingId, modelId });
-
-            return NotifyModelResult.NotLinked;
-        }
-
         await this.store.saveMessageId(castingId, await this.messenger.sendCard(chatId, card));
         this.logger.info("Casting card sent", { castingId, modelId });
         await this.publisher.cardSent({ castingId });

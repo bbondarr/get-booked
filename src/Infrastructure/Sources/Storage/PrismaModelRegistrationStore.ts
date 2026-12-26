@@ -21,10 +21,17 @@ export class PrismaModelRegistrationStore implements ModelRegistrationStoreInter
     async findSignUp(chatId: number): Promise<SignUp | null> {
         const row = await this.db.fashionModel.findUnique({
             where: { telegramChatId: BigInt(chatId) },
-            select: { id: true, agencyId: true, gmailAddress: true },
+            select: { id: true, agencyId: true, gmailAddress: true, googleRefreshTokenEnc: true },
         });
 
-        return row && { modelId: row.id, agencyId: row.agencyId, gmailAddress: row.gmailAddress };
+        return (
+            row && {
+                modelId: row.id,
+                agencyId: row.agencyId,
+                gmailAddress: row.gmailAddress,
+                gmailConnected: row.googleRefreshTokenEnc !== null,
+            }
+        );
     }
 
     async listAgencies(): Promise<AgencyOption[]> {
@@ -40,6 +47,9 @@ export class PrismaModelRegistrationStore implements ModelRegistrationStoreInter
     }
 
     async saveGmail(modelId: string, gmailAddress: string): Promise<void> {
-        await this.db.fashionModel.update({ where: { id: modelId }, data: { gmailAddress } });
+        await this.db.fashionModel.update({
+            where: { id: modelId },
+            data: { gmailAddress, gmailHistoryId: null, gmailSyncedAt: null },
+        });
     }
 }

@@ -1,3 +1,4 @@
+import { GmailLinksInterface } from "../../Shared/Contract/gmailLinks.contracts.js";
 import { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
 import { parseGmailAddress } from "../../Shared/Domain/gmailAddress.js";
 import { AgencyOption, ModelRegistrationStoreInterface, SignUp } from "./registerModel.contracts.js";
@@ -17,12 +18,21 @@ export enum RegisterModelStatus {
     GmailNeeded = "gmail_needed",
     InvalidGmail = "invalid_gmail",
     GmailTaken = "gmail_taken",
+    /** The owner still has to give access at Google (D48). */
+    GmailConnectNeeded = "gmail_connect_needed",
+    /** Everything is entered; only without a Google client, when there is nothing to connect to. */
     Registered = "registered",
     AlreadyRegistered = "already_registered",
 }
 
 export type RegisterModelResult =
-    | { readonly status: Exclude<RegisterModelStatus, RegisterModelStatus.AgencyNeeded> }
+    | {
+          readonly status: Exclude<
+              RegisterModelStatus,
+              RegisterModelStatus.AgencyNeeded | RegisterModelStatus.GmailConnectNeeded
+          >;
+      }
+    | { readonly status: RegisterModelStatus.GmailConnectNeeded; readonly connectUrl: string }
     | { readonly status: RegisterModelStatus.AgencyNeeded; readonly agencies: readonly AgencyOption[] };
 
 export enum SignUpActionType {
@@ -45,7 +55,7 @@ export interface RegisterModelInput {
 }
 
 /**
- * Sign-up in the bot: shared password (D40), then agency, then Gmail address (D41).
+ * Sign-up in the bot: shared password (D40), then agency, then Gmail address (D41), then access to it at Google (D48).
  * The right password creates the model; the later answers are saved on it, so what is missing
  * tells the step, also after a restart.
  * After too many wrong passwords a chat has to wait. The count is in memory, which is enough
@@ -57,6 +67,8 @@ export class RegisterModelUseCase {
     constructor(
         private readonly password: string | null,
         private readonly store: ModelRegistrationStoreInterface,
+        /** null without a Google client: sign-up then ends with the address. */
+        private readonly gmailLinks: GmailLinksInterface | null,
         private readonly logger: LoggerInterface
     ) {}
 
@@ -68,7 +80,9 @@ export class RegisterModelUseCase {
         }
 
         if (signUp.agencyId !== null && signUp.gmailAddress !== null) {
-            return { status: RegisterModelStatus.AlreadyRegistered };
+            return this.gmailLinks === null || signUp.gmailConnected
+                ? { status: RegisterModelStatus.AlreadyRegistered }
+                : this.connectGmail(this.gmailLinks, signUp, signUp.gmailAddress, action);
         }
 
         // Also after the first choice, so that a wrong tap can be corrected until sign-up is complete.
@@ -156,7 +170,30 @@ export class RegisterModelUseCase {
 
         this.logger.info("Model registered", { modelId: signUp.modelId });
 
-        return { status: RegisterModelStatus.Registered };
+        return this.gmailLinks
+            ? this.connectNeeded(this.gmailLinks, signUp.modelId, gmailAddress)
+            : { status: RegisterModelStatus.Registered };
+    }
+
+    /** Until the mailbox is connected, another address replaces the first one, so that a typing mistake can be corrected. */
+    private async connectGmail(
+        links: GmailLinksInterface,
+        signUp: SignUp,
+        currentAddress: string,
+        action: SignUpAction
+    ): Promise<RegisterModelResult> {
+        const newAddress = action.type === SignUpActionType.Text ? parseGmailAddress(action.text) : null;
+
+        return newAddress !== null && newAddress !== currentAddress
+            ? this.enterGmail(signUp, newAddress)
+            : this.connectNeeded(links, signUp.modelId, currentAddress);
+    }
+
+    private connectNeeded(links: GmailLinksInterface, modelId: string, gmailAddress: string): RegisterModelResult {
+        return {
+            status: RegisterModelStatus.GmailConnectNeeded,
+            connectUrl: links.connectLink({ modelId, gmailAddress }),
+        };
     }
 
     private recentWrongPasswords(chatId: number): number {

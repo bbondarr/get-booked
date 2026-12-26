@@ -32,7 +32,7 @@ export class NotifyResearchUseCase {
             return NotifyResearchResult.AlreadySent;
         }
 
-        if (chatId === null || cardMessageId === null || outcome === null) {
+        if (cardMessageId === null || outcome === null) {
             this.logger.debug("Research reply not ready", { castingId, cardSent: cardMessageId !== null, outcome });
 
             return NotifyResearchResult.NotReady;

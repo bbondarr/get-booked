@@ -4,7 +4,7 @@ import { BrandResearch } from "../ResearchBrand/researchBrand.types.js";
 import { ResearchOutcome } from "../ResearchCasting/researchCasting.contracts.js";
 
 export interface ResearchNotification {
-    readonly chatId: number | null;
+    readonly chatId: number;
     /** The casting card; null until it was sent. */
     readonly cardMessageId: number | null;
     /** The research reply; null until it was sent. */

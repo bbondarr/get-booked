@@ -3,6 +3,7 @@ import { CardEventsPublisherInterface } from "../../../CleanCode/UseCases/Notify
 import { CastingEventsPublisherInterface } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.contracts.js";
 import { IncomingCastingEmail } from "../../../CleanCode/UseCases/ProcessCastingEmail/processCastingEmail.types.js";
 import { ResearchEventsPublisherInterface } from "../../../CleanCode/UseCases/ResearchCasting/researchCasting.contracts.js";
+import { EmailEventsPublisherInterface } from "../../../CleanCode/UseCases/SyncMailbox/syncMailbox.contracts.js";
 import {
     CastingEventSchema,
     EmailReceivedSchema,
@@ -34,7 +35,11 @@ const MAX_ERROR_LENGTH = 1000;
  * so a message could be lost while its sender believes it was sent.
  */
 export class RabbitMqPublisher
-    implements CastingEventsPublisherInterface, CardEventsPublisherInterface, ResearchEventsPublisherInterface
+    implements
+        EmailEventsPublisherInterface,
+        CastingEventsPublisherInterface,
+        CardEventsPublisherInterface,
+        ResearchEventsPublisherInterface
 {
     private channel: Promise<ConfirmChannel> | undefined;
 

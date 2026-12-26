@@ -26,8 +26,7 @@ export interface CastingCard {
 
 export interface CastingNotification {
     readonly modelId: string;
-    /** null when the model has no chat (created before sign-up existed, D40). */
-    readonly chatId: number | null;
+    readonly chatId: number;
     /** Set once the card was sent. */
     readonly messageId: number | null;
     readonly card: CastingCard;
@@ -36,6 +35,4 @@ export interface CastingNotification {
 export enum NotifyModelResult {
     Sent = "sent",
     AlreadySent = "already_sent",
-    /** The model has no Telegram chat. */
-    NotLinked = "not_linked",
 }

@@ -1,9 +1,15 @@
 import { createHttpApp } from "../../Entrypoints/Http/createHttpApp.js";
 import { Container } from "../container.js";
+import { createConnectMailbox, googleSettings } from "../useCases.js";
 
 /** HTTP endpoints. Returns how to stop them. */
 export async function startApi(container: Container): Promise<() => Promise<void>> {
-    const app = createHttpApp({ database: container.database() });
+    const connectMailbox = googleSettings(container) ? createConnectMailbox(container) : null;
+    const app = createHttpApp({
+        database: container.database(),
+        connectMailbox: connectMailbox && ((input) => connectMailbox.execute(input)),
+        logger: container.logger,
+    });
     const port = container.config.API_PORT;
 
     const server = await new Promise<ReturnType<typeof app.listen>>((resolve, reject) => {

@@ -53,7 +53,7 @@ export class PrismaCastingResearchStore implements CastingResearchStoreInterface
         }
 
         return {
-            chatId: toNumber(row.model.telegramChatId),
+            chatId: Number(row.model.telegramChatId),
             cardMessageId: toNumber(row.telegramMessageId),
             replyMessageId: toNumber(row.researchMessageId),
             outcome: toOutcome(row.researchStatus),
