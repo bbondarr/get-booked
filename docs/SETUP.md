@@ -34,8 +34,9 @@ Set `ANTHROPIC_API_KEY` in `.env`. The worker asks Claude who a casting is for a
 ## Telegram
 
 1. Create a bot with [@BotFather](https://t.me/BotFather).
-2. Set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`, then restart the app.
-3. For failure alerts, send the bot `/chatid` in the admin chat and set the answer as `ADMIN_TELEGRAM_CHAT_ID`.
+2. Set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`.
+3. Set up [Gmail](#gmail) too, then restart the app: without it the bot does not start.
+4. For failure alerts, send the bot `/chatid` in the admin chat and set the answer as `ADMIN_TELEGRAM_CHAT_ID`.
 
 ## Gmail
 
@@ -67,7 +68,7 @@ A new user presses Start in the bot and then:
 1. sends the password,
 2. chooses their agency from the list (defined in `seedAgencies.ts`),
 3. sends their Gmail address,
-4. opens the link to Google and allows reading emails (only with a Google client).
+4. opens the link to Google and allows reading emails.
 
 **With a `localhost` redirect URI, open the link on the computer that runs the app** (e.g. in Telegram Desktop), not on a phone.
 

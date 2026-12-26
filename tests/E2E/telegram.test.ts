@@ -35,6 +35,11 @@ beforeEach(async () => {
         TELEGRAM_API_URL: telegram.url,
         ADMIN_TELEGRAM_CHAT_ID: ADMIN_CHAT,
         BOT_PASSWORD: "open sesame",
+        // The bot needs them for the connect link; nothing here opens it.
+        GOOGLE_CLIENT_ID: "test-client",
+        GOOGLE_CLIENT_SECRET: "test-secret",
+        GOOGLE_REDIRECT_URI: "http://localhost:3000/oauth/google/callback",
+        TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
     };
     expect((await runBin(BinName.Seed, [], env)).exitCode).toBe(0);
     const { id: agencyId } = await database.db.agency.findFirstOrThrow();
@@ -101,8 +106,8 @@ describe("bot", () => {
             expect.stringContaining("What is your Gmail address"),
             expect.stringContaining("not a Gmail address"),
             expect.stringContaining("already used"),
-            expect.stringContaining("You're signed up"),
-            expect.stringContaining("You're signed up"),
+            expect.stringContaining("connect your Gmail"),
+            expect.stringContaining("connect your Gmail"),
         ]);
         expect(telegram.sent[2]).toMatchObject({
             reply_markup: { inline_keyboard: [[{ text: "Fashion", callback_data: agencyButton }]] },
@@ -117,6 +122,24 @@ describe("bot", () => {
             agencyId: agencyButton.slice("agency:".length),
             gmailAddress: "someone@gmail.com",
         });
+    });
+
+    test("stays idle without a Google client", async () => {
+        const bot = spawnApp([AppPart.Bot], { ...env, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" });
+        const closed = once(bot, "close");
+        let log = "";
+        bot.stdout?.on("data", (chunk: Buffer) => (log += chunk.toString()));
+
+        try {
+            await waitFor(() => log.includes('"Started"'));
+            bot.kill("SIGTERM");
+            expect(await closed).toEqual([0, null]);
+        } finally {
+            bot.kill("SIGKILL");
+        }
+
+        expect(log).toContain("bot is idle");
+        expect(telegram.calls).toEqual([]);
     });
 
     test("signs nobody up when no password is configured", async () => {

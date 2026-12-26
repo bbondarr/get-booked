@@ -1,48 +1,30 @@
-import { z } from "zod";
+import { gmail_v1 } from "@googleapis/gmail";
 import {
     EmailSummary,
     InboxInterface,
     MailboxChange,
     MailboxEmail,
 } from "../../../CleanCode/UseCases/SyncMailbox/syncMailbox.contracts.js";
-import { decode, FullMessageSchema, header, pdfParts, textBody } from "./gmailMessage.js";
-import { GoogleApiError, googleRequest } from "./googleRequest.js";
+import { decode, header, pdfParts, textBody } from "./gmailMessage.js";
+import { askGoogle, GoogleApiError } from "./googleApiError.js";
 
-const ProfileSchema = z.object({ emailAddress: z.string(), historyId: z.string() });
-// Gmail leaves out empty lists.
-const HistorySchema = z.object({
-    history: z
-        .array(
-            z.object({
-                id: z.string(),
-                messagesAdded: z.array(z.object({ message: z.object({ id: z.string() }) })).default([]),
-            })
-        )
-        .default([]),
-    historyId: z.string(),
-    nextPageToken: z.string().optional(),
-});
-const MessageListSchema = z.object({
-    messages: z.array(z.object({ id: z.string() })).default([]),
-    nextPageToken: z.string().optional(),
-});
-const SummarySchema = z.object({
-    labelIds: z.array(z.string()).default([]),
-    payload: z.object({ headers: z.array(z.object({ name: z.string(), value: z.string() })).default([]) }),
-});
-const AttachmentSchema = z.object({ data: z.string() });
+/** The mailbox that the client has access to. */
+const userId = "me";
+const maxResults = 500;
 
-/** One mailbox, for as long as its access token is valid (about an hour). */
+// The `!` below: Google's types mark every field as optional, also those that always come.
+
+/** One mailbox. The client renews its access token by itself. */
 export class GmailInbox implements InboxInterface {
-    constructor(
-        private readonly apiUrl: string,
-        private readonly accessToken: string
-    ) {}
+    constructor(private readonly gmail: gmail_v1.Gmail) {}
 
     async profile(): Promise<{ gmailAddress: string; historyId: string }> {
-        const { emailAddress, historyId } = await this.get("profile", {}, ProfileSchema);
+        const { data } = await askGoogle(this.gmail.users.getProfile({ userId }));
 
-        return { gmailAddress: emailAddress, historyId };
+        return {
+            gmailAddress: data.emailAddress!,
+            historyId: data.historyId!,
+        };
     }
 
     async currentHistoryId(): Promise<string> {
@@ -55,30 +37,31 @@ export class GmailInbox implements InboxInterface {
 
         for (;;) {
             const page = await orNullIfMissing(
-                this.get(
-                    "history",
-                    {
-                        startHistoryId,
-                        historyTypes: "messageAdded",
-                        maxResults: "500",
-                        ...(pageToken && { pageToken }),
-                    },
-                    HistorySchema
-                )
+                this.gmail.users.history.list({
+                    userId,
+                    startHistoryId,
+                    historyTypes: ["messageAdded"],
+                    maxResults,
+                    ...(pageToken && { pageToken }),
+                })
             );
 
             if (!page) {
                 return null;
             }
 
-            for (const { id, messagesAdded } of page.history) {
-                changes.push({ historyId: id, messageIds: messagesAdded.map(({ message }) => message.id) });
+            // Gmail leaves out empty lists.
+            for (const { id, messagesAdded } of page.history ?? []) {
+                changes.push({
+                    historyId: id!,
+                    messageIds: (messagesAdded ?? []).map(({ message }) => message!.id!),
+                });
             }
 
-            pageToken = page.nextPageToken;
+            pageToken = page.nextPageToken ?? undefined;
 
             if (!pageToken) {
-                return { changes, historyId: page.historyId };
+                return { changes, historyId: page.historyId! };
             }
         }
     }
@@ -96,68 +79,61 @@ export class GmailInbox implements InboxInterface {
         let pageToken: string | undefined;
 
         do {
-            const page = await this.get(
-                "messages",
-                { q, maxResults: "500", ...(pageToken && { pageToken }) },
-                MessageListSchema
+            const { data } = await askGoogle(
+                this.gmail.users.messages.list({ userId, q, maxResults, ...(pageToken && { pageToken }) })
             );
-            ids.push(...page.messages.map(({ id }) => id));
-            pageToken = page.nextPageToken;
+            ids.push(...(data.messages ?? []).map(({ id }) => id!));
+            pageToken = data.nextPageToken ?? undefined;
         } while (pageToken);
 
         return ids.reverse(); // Gmail lists the newest first.
     }
 
-    async readSummary(messageId: string): Promise<EmailSummary | null> {
+    async readSummary(id: string): Promise<EmailSummary | null> {
         const message = await orNullIfMissing(
-            this.get(`messages/${messageId}`, { format: "metadata", metadataHeaders: "From" }, SummarySchema)
+            this.gmail.users.messages.get({ userId, id, format: "metadata", metadataHeaders: ["From"] })
         );
 
         return (
             message && {
-                fromAddress: header(message.payload.headers, "From"),
-                isSpamOrTrash: message.labelIds.some((label) => label === "SPAM" || label === "TRASH"),
+                fromAddress: header(message.payload, "From"),
+                isSpamOrTrash: (message.labelIds ?? []).some((label) => label === "SPAM" || label === "TRASH"),
             }
         );
     }
 
-    async readEmail(messageId: string): Promise<MailboxEmail | null> {
-        const message = await orNullIfMissing(this.get(`messages/${messageId}`, { format: "full" }, FullMessageSchema));
+    async readEmail(id: string): Promise<MailboxEmail | null> {
+        const message = await orNullIfMissing(this.gmail.users.messages.get({ userId, id, format: "full" }));
 
-        return (
-            message && {
-                subject: header(message.payload.headers, "Subject"),
-                body: textBody(message.payload),
-                receivedAt: new Date(Number(message.internalDate)),
-                pdfs: pdfParts(message.payload).map(({ filename, body }) => ({
-                    filename,
-                    sizeBytes: body.size,
-                    download: async () =>
-                        decode(
-                            body.attachmentId
-                                ? await this.readAttachment(messageId, body.attachmentId)
-                                : (body.data ?? "")
-                        ),
-                })),
-            }
-        );
+        if (!message) {
+            return null;
+        }
+
+        const payload = message.payload!;
+
+        return {
+            subject: header(payload, "Subject"),
+            body: textBody(payload),
+            receivedAt: new Date(Number(message.internalDate!)),
+            pdfs: pdfParts(payload).map(({ filename, body }) => ({
+                filename: filename ?? "",
+                sizeBytes: body?.size ?? 0,
+                download: async () =>
+                    decode(body?.attachmentId ? await this.readAttachment(id, body.attachmentId) : (body?.data ?? "")),
+            })),
+        };
     }
 
-    private async readAttachment(messageId: string, attachmentId: string): Promise<string> {
-        return (await this.get(`messages/${messageId}/attachments/${attachmentId}`, {}, AttachmentSchema)).data;
-    }
+    private async readAttachment(messageId: string, id: string): Promise<string> {
+        const { data } = await askGoogle(this.gmail.users.messages.attachments.get({ userId, messageId, id }));
 
-    private get<T>(path: string, query: Readonly<Record<string, string>>, schema: z.ZodType<T>): Promise<T> {
-        const url = new URL(`/gmail/v1/users/me/${path}`, this.apiUrl);
-        url.search = new URLSearchParams(query).toString();
-
-        return googleRequest(url, { headers: { authorization: `Bearer ${this.accessToken}` } }, schema);
+        return data.data ?? ""; // Empty for an empty file.
     }
 }
 
-async function orNullIfMissing<T>(request: Promise<T>): Promise<T | null> {
+async function orNullIfMissing<T>(request: Promise<{ data: T }>): Promise<T | null> {
     try {
-        return await request;
+        return (await askGoogle(request)).data;
     } catch (error) {
         if (error instanceof GoogleApiError && error.status === 404) {
             return null;

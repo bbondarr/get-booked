@@ -133,6 +133,12 @@ describe("inbox", () => {
         await expect(email?.pdfs[0]?.download()).resolves.toEqual(bytes);
     });
 
+    test("reads an empty PDF as no bytes", async () => {
+        const id = google.deliver({ from: "a@example.com", pdfs: [{ filename: "a.pdf", bytes: new Uint8Array() }] });
+        const email = await (await openInbox()).readEmail(id);
+        await expect(email?.pdfs[0]?.download()).resolves.toEqual(new Uint8Array());
+    });
+
     test("finds nothing for a deleted message", async () => {
         const inbox = await openInbox();
         await expect(inbox.readSummary("gone")).resolves.toBeNull();
@@ -145,5 +151,13 @@ describe("inbox", () => {
         const error: unknown = await inbox.currentHistoryId().catch((e: unknown) => e);
         expect(error).toMatchObject({ message: "Google answered 503: Backend Error" });
         expect(inspect(error, { depth: 9 })).not.toContain("test-access-token");
+    });
+
+    test("no answer while signing in is an error that shows no secret", async () => {
+        const client = oauth();
+        await google.close();
+        const unreachable: unknown = await client.openInbox("private-refresh-token").catch((e: unknown) => e);
+        expect(unreachable).toMatchObject({ message: expect.stringContaining("No answer from Google") });
+        expect(inspect(unreachable, { depth: 9 })).not.toMatch(/test-secret|private-refresh-token/);
     });
 });

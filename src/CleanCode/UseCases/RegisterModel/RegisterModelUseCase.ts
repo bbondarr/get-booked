@@ -20,8 +20,6 @@ export enum RegisterModelStatus {
     GmailTaken = "gmail_taken",
     /** The owner still has to give access at Google (D48). */
     GmailConnectNeeded = "gmail_connect_needed",
-    /** Everything is entered; only without a Google client, when there is nothing to connect to. */
-    Registered = "registered",
     AlreadyRegistered = "already_registered",
 }
 
@@ -67,8 +65,7 @@ export class RegisterModelUseCase {
     constructor(
         private readonly password: string | null,
         private readonly store: ModelRegistrationStoreInterface,
-        /** null without a Google client: sign-up then ends with the address. */
-        private readonly gmailLinks: GmailLinksInterface | null,
+        private readonly gmailLinks: GmailLinksInterface,
         private readonly logger: LoggerInterface
     ) {}
 
@@ -80,9 +77,9 @@ export class RegisterModelUseCase {
         }
 
         if (signUp.agencyId !== null && signUp.gmailAddress !== null) {
-            return this.gmailLinks === null || signUp.gmailConnected
+            return signUp.gmailConnected
                 ? { status: RegisterModelStatus.AlreadyRegistered }
-                : this.connectGmail(this.gmailLinks, signUp, signUp.gmailAddress, action);
+                : this.connectGmail(signUp, signUp.gmailAddress, action);
         }
 
         // Also after the first choice, so that a wrong tap can be corrected until sign-up is complete.
@@ -170,14 +167,11 @@ export class RegisterModelUseCase {
 
         this.logger.info("Model registered", { modelId: signUp.modelId });
 
-        return this.gmailLinks
-            ? this.connectNeeded(this.gmailLinks, signUp.modelId, gmailAddress)
-            : { status: RegisterModelStatus.Registered };
+        return this.connectNeeded(signUp.modelId, gmailAddress);
     }
 
     /** Until the mailbox is connected, another address replaces the first one, so that a typing mistake can be corrected. */
     private async connectGmail(
-        links: GmailLinksInterface,
         signUp: SignUp,
         currentAddress: string,
         action: SignUpAction
@@ -186,13 +180,13 @@ export class RegisterModelUseCase {
 
         return newAddress !== null && newAddress !== currentAddress
             ? this.enterGmail(signUp, newAddress)
-            : this.connectNeeded(links, signUp.modelId, currentAddress);
+            : this.connectNeeded(signUp.modelId, currentAddress);
     }
 
-    private connectNeeded(links: GmailLinksInterface, modelId: string, gmailAddress: string): RegisterModelResult {
+    private connectNeeded(modelId: string, gmailAddress: string): RegisterModelResult {
         return {
             status: RegisterModelStatus.GmailConnectNeeded,
-            connectUrl: links.connectLink({ modelId, gmailAddress }),
+            connectUrl: this.gmailLinks.connectLink({ modelId, gmailAddress }),
         };
     }
 

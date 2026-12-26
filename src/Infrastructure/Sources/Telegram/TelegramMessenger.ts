@@ -1,5 +1,5 @@
 import { Api, GrammyError, InlineKeyboard, InputMediaBuilder } from "grammy";
-import { AdminAlert, AdminAlertsInterface } from "../../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
+import { AdminAlert } from "../../../CleanCode/Shared/Contract/adminAlerts.contracts.js";
 import { LoggerInterface } from "../../../CleanCode/Shared/Contract/logger.contracts.js";
 import { CastingMessengerInterface } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.contracts.js";
 import { CastingCard } from "../../../CleanCode/UseCases/NotifyModel/notifyModel.types.js";
@@ -18,7 +18,7 @@ const MAX_ERROR_LENGTH = 1000;
 
 /** Everything the app sends by itself: messages to models and alerts to the admin chat. The bot's answers are in Entrypoints/Bot. */
 export class TelegramMessenger
-    implements CastingMessengerInterface, ResearchMessengerInterface, MailboxMessengerInterface, AdminAlertsInterface
+    implements CastingMessengerInterface, ResearchMessengerInterface, MailboxMessengerInterface
 {
     constructor(
         private readonly api: Api,

@@ -123,15 +123,12 @@ export function createConnectMailbox(container: Container): ConnectMailboxUseCas
 /** Keep one instance per process: it counts failures. */
 export function createSyncMailbox(container: Container): SyncMailboxUseCase {
     const { google, box } = requireGoogle(container);
-    const telegram = requireTelegram(container);
 
     return new SyncMailboxUseCase(
         google,
         new PrismaMailboxStore(container.database(), box),
         container.publisher(),
-        google,
-        telegram,
-        telegram,
+        requireTelegram(container),
         container.logger.withContext({ useCase: "SyncMailbox" })
     );
 }
@@ -141,7 +138,7 @@ export function createRegisterModel(container: Container): RegisterModelUseCase 
     return new RegisterModelUseCase(
         container.config.BOT_PASSWORD ?? null,
         new PrismaModelRegistrationStore(container.database()),
-        googleSettings(container) ? requireGoogle(container).google : null,
+        requireGoogle(container).google,
         container.logger.withContext({ useCase: "RegisterModel" })
     );
 }
