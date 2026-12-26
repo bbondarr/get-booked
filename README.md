@@ -23,7 +23,7 @@ npm run seed            # create the agencies; safe to run again
 npm run dev             # the whole app: API, bot, poller and worker
 ```
 
-Castings arrive from Gmail once it is connected (see below). To ingest a booking PDF by hand, use the model id. It is in the bot's log after sign-up (see below):
+Ingest a booking PDF (until the Gmail poller exists, M4). The model id is in the bot's log after sign-up (see below):
 
 ```bash
 npm run dev    # keep it running; without it, emails wait in the queue
@@ -44,24 +44,9 @@ A new user presses Start and then:
 
 1. sends the password,
 2. chooses their agency from the list (`npm run seed` creates it; agencies are defined in `seedAgencies.ts`),
-3. sends their Gmail address,
-4. opens the link to Google and allows reading emails (only with a Google client, see below).
+3. sends their Gmail address.
 
-The bot logs the model's id (`Model registered`), which `ingest` needs. Until Gmail is connected, any message to the bot brings a new link, and another Gmail address replaces the first one.
-
-### Connect Gmail (M4)
-
-Once per installation, in the [Google Cloud console](https://console.cloud.google.com/):
-
-1. Create a project and enable the **Gmail API**.
-2. Set up the OAuth consent screen: user type *External*, scope `gmail.readonly`.
-3. Publish it (**In production**). In *Testing*, Google ends every connection after 7 days. No verification is needed below 100 users; they see a warning that the app is unverified and continue through *Advanced*.
-4. Create an OAuth client of type *Web application* with the redirect URI `http://localhost:3000/oauth/google/callback`.
-5. In `.env`, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` and `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`), then restart the app.
-
-Models that signed up earlier write anything to the bot to get their link. **With a `localhost` redirect URI the link has to be opened on the computer that runs the app** (e.g. in Telegram Desktop), not on a phone.
-
-The poller checks every connected mailbox every `GMAIL_POLL_INTERVAL_SECONDS` for emails with a PDF from an agency's domain. Of other emails it reads only the sender. Only emails that arrive after connecting are processed; after a pause it catches up. When Google withdraws the access (also after a password change), the model gets a new link and the admin chat an alert.
+The bot then logs the model's id (`Model registered`), which `ingest` needs until Gmail is connected (M4). The address is only stored for now; reading the mailbox also needs the user's consent at Google, which comes with M4.
 
 Once a chat is connected, the worker sends each new casting as a card. To send the card of a casting that has none yet: `npm run notify -- <casting id>`.
 
@@ -94,7 +79,7 @@ docker compose --profile app up --build --remove-orphans
 |---|---|---|
 | API | `RUN_API` | HTTP: health, Google OAuth callback |
 | Bot | `RUN_BOT` | Telegram long polling: sign-up |
-| Poller | `RUN_POLLER` | Checks the connected mailboxes, publishes `email.received` |
+| Poller | `RUN_POLLER` | Polls Gmail, publishes `email.received` |
 | Worker | `RUN_WORKER` | Extraction, brand research, notifications |
 
 All are on by default. To run without the bot, for example: `RUN_BOT=false npm run dev`.
@@ -141,7 +126,7 @@ npm run build
 npm test                  # everything
 npm run test:unit         # no Docker needed
 npm run test:integration  # Postgres and RabbitMQ in throwaway containers, Claude mocked
-npm run test:e2e          # the app and the commands as real processes; Claude, Google and Telegram stubbed
+npm run test:e2e          # the app and the commands as real processes; Claude and Telegram stubbed
 npm run test:coverage     # unit + integration
 npm run test:live         # TEMPORARY: samples/*.pdf through the real Claude API (costs credit)
 ```

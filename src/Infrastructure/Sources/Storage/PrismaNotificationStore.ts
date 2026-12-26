@@ -22,7 +22,7 @@ export class PrismaNotificationStore implements NotificationStoreInterface {
 
         return {
             modelId: row.modelId,
-            chatId: row.model.telegramChatId === null ? null : Number(row.model.telegramChatId),
+            chatId: Number(row.model.telegramChatId),
             messageId: row.telegramMessageId === null ? null : Number(row.telegramMessageId),
             card: {
                 brandName: row.brand.name,

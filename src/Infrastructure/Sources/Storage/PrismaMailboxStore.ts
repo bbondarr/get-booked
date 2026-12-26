@@ -83,7 +83,7 @@ export class PrismaMailboxStore implements MailboxStoreInterface, MailboxConnect
             refreshToken,
             position,
             gmailAddress: row.gmailAddress,
-            chatId: row.telegramChatId === null ? null : Number(row.telegramChatId),
+            chatId: Number(row.telegramChatId),
         };
     }
 

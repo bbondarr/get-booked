@@ -24,7 +24,6 @@ const LAST_SYNC = new Date("2026-12-20T10:00:00Z");
 let messages: Message[];
 let positions: Map<string, MailboxPosition>;
 let connected: Set<string>;
-let chatId: number | null;
 let historyForgotten: boolean;
 let published: IncomingCastingEmail[];
 let alerts: AdminAlert[];
@@ -79,7 +78,6 @@ beforeEach(() => {
     messages = [];
     positions = new Map([["m1", { historyId: "0", syncedAt: LAST_SYNC }]]);
     connected = new Set(["m1"]);
-    chatId = 42;
     historyForgotten = false;
     published = [];
     alerts = [];
@@ -107,7 +105,12 @@ beforeEach(() => {
 
                 return Promise.resolve(
                     position
-                        ? { refreshToken: `token-${modelId}`, position, gmailAddress: `${modelId}@gmail.com`, chatId }
+                        ? {
+                              refreshToken: `token-${modelId}`,
+                              position,
+                              gmailAddress: `${modelId}@gmail.com`,
+                              chatId: 42,
+                          }
                         : null
                 );
             },
@@ -265,14 +268,6 @@ describe("lost access", () => {
         expect(connected.size).toBe(1);
         await sync();
         expect(reconnectRequests).toHaveLength(1);
-        expect(connected.size).toBe(0);
-    });
-
-    test("tells only the admin when the model has no chat", async () => {
-        chatId = null;
-        await sync();
-        expect(reconnectRequests).toEqual([]);
-        expect(alerts).toHaveLength(1);
         expect(connected.size).toBe(0);
     });
 });

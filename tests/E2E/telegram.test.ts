@@ -11,6 +11,8 @@ import { waitFor } from "../support/waitFor.js";
 // Sign up through the real bot, and `npm run notify` (M2). Telegram is a local stub.
 
 const CHAT = 7_000_000_001;
+/** Of the model that exists before each test. */
+const MODEL_CHAT = 7_000_000_002;
 const ADMIN_CHAT = "-100200";
 
 let database: TestDatabase;
@@ -37,7 +39,12 @@ beforeEach(async () => {
     expect((await runBin(BinName.Seed, [], env)).exitCode).toBe(0);
     const { id: agencyId } = await database.db.agency.findFirstOrThrow();
     agencyButton = `agency:${agencyId}`;
-    const model = { name: "Test Model", agencyId, gmailAddress: "test.model@gmail.com" };
+    const model = {
+        name: "Test Model",
+        agencyId,
+        gmailAddress: "test.model@gmail.com",
+        telegramChatId: BigInt(MODEL_CHAT),
+    };
     modelId = (await database.db.fashionModel.create({ data: model })).id;
 });
 afterEach(() => telegram.close());
@@ -133,7 +140,7 @@ describe("bot", () => {
         const replies = await talkToBot([{ chatId: -5, text: "/chatid", chatType: ChatType.Group }]);
 
         expect(replies).toEqual(["-5"]);
-        await expect(database.db.fashionModel.count({ where: { telegramChatId: null } })).resolves.toBe(1);
+        await expect(database.db.fashionModel.count()).resolves.toBe(1);
     });
 
     test("stops with an error when another bot uses the same token", async () => {
@@ -155,19 +162,16 @@ describe("bot", () => {
 });
 
 describe("notify", () => {
-    test("sends the card of a casting that came before the model had a chat, once", async () => {
+    test("sends the card of a stored casting, once", async () => {
         const { id: agencyId } = await database.db.agency.findFirstOrThrow();
         const store = new PrismaCastingStore(database.db);
         const [castingId = ""] = await store.recordEmail(incomingEmail({ modelId }), [
             newCasting({ modelId, agencyId }),
         ]);
-        await expect(runBin(BinName.Notify, [castingId], env)).resolves.toMatchObject({ output: ["not_linked"] });
-
-        await database.db.fashionModel.update({ where: { id: modelId }, data: { telegramChatId: BigInt(CHAT) } });
         await expect(runBin(BinName.Notify, [castingId], env)).resolves.toMatchObject({ output: ["sent"] });
         await expect(runBin(BinName.Notify, [castingId], env)).resolves.toMatchObject({ output: ["already_sent"] });
         expect(telegram.sent).toMatchObject([
-            { chat_id: CHAT, text: expect.stringContaining("<b>Rosso Prezioso</b>") },
+            { chat_id: MODEL_CHAT, text: expect.stringContaining("<b>Rosso Prezioso</b>") },
         ]);
     });
 });

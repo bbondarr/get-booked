@@ -29,7 +29,7 @@ model FashionModel {
   name                  String
   timezone              String    @default("Europe/Rome") // D9
   language              String    @default("en") // D25
-  telegramChatId        BigInt?   @unique // D40
+  telegramChatId        BigInt    @unique // D40
   /// Agency and Gmail address are null until the model has entered them in the bot (D41).
   agencyId              String?   @db.Uuid
   /// Lower case. Typed by the model, so it is a claim until the mailbox is connected (D48).

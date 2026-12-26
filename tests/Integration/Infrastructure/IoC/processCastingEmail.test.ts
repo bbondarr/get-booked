@@ -27,7 +27,7 @@ beforeAll(async () => {
 beforeEach(async () => {
     await database.clear();
     await seedAgencies(database.db);
-    ({ id: modelId } = await database.db.fashionModel.create({ data: { name: "Test Model" } }));
+    ({ id: modelId } = await database.db.fashionModel.create({ data: { name: "Test Model", telegramChatId: 1n } }));
 });
 afterAll(() => database.close());
 

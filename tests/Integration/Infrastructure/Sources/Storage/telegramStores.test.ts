@@ -12,6 +12,7 @@ import { ResearchOutcome } from "../../../../../src/CleanCode/UseCases/ResearchC
 
 /** Larger than 32 bits, like many real chat ids. */
 const CHAT = 7_000_000_001;
+const MODEL_CHAT = 7_000_000_002;
 
 let database: TestDatabase;
 let modelId: string;
@@ -21,7 +22,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
     await database.clear();
-    modelId = (await database.db.fashionModel.create({ data: { name: "Model" } })).id;
+    modelId = (await database.db.fashionModel.create({ data: { name: "Model", telegramChatId: BigInt(MODEL_CHAT) } }))
+        .id;
 });
 afterAll(() => database.close());
 
@@ -66,12 +68,11 @@ describe("PrismaNotificationStore", () => {
             newCasting({ modelId, agencyId: agency.id }, { askFor: "Giulia" }),
         ]);
         const store = new PrismaNotificationStore(database.db);
-        const unsent = { modelId, chatId: null, messageId: null, card: castingCard() };
+        const unsent = { modelId, chatId: MODEL_CHAT, messageId: null, card: castingCard() };
         await expect(store.findNotification(castingId)).resolves.toEqual(unsent);
 
-        await database.db.fashionModel.update({ where: { id: modelId }, data: { telegramChatId: BigInt(CHAT) } });
         await store.saveMessageId(castingId, 101);
-        await expect(store.findNotification(castingId)).resolves.toEqual({ ...unsent, chatId: CHAT, messageId: 101 });
+        await expect(store.findNotification(castingId)).resolves.toEqual({ ...unsent, messageId: 101 });
     });
 
     test.each(["00000000-0000-4000-8000-000000000001", "not-a-uuid"])("finds nothing for %s", async (id) => {
@@ -89,21 +90,20 @@ describe("PrismaCastingResearchStore", () => {
         ]);
         const store = new PrismaCastingResearchStore(database.db);
         const { brandId } = await database.db.casting.findUniqueOrThrow({ where: { id: castingId } });
-        const none = { chatId: null, cardMessageId: null, replyMessageId: null, outcome: null, research: null };
+        const none = { chatId: MODEL_CHAT, cardMessageId: null, replyMessageId: null, outcome: null, research: null };
         await expect(store.findCastingToResearch(castingId)).resolves.toEqual({ brandId, outcome: null });
         await expect(store.findResearchNotification(castingId)).resolves.toEqual({
             ...none,
             brandName: "Rosso Prezioso",
         });
 
-        await database.db.fashionModel.update({ where: { id: modelId }, data: { telegramChatId: BigInt(CHAT) } });
         await new PrismaNotificationStore(database.db).saveMessageId(castingId, 101);
         await new PrismaBrandStore(database.db).saveResearch(brandId, brandResearch(), new Date());
         await store.saveOutcome(castingId, ResearchOutcome.Failed);
         await store.saveReplyMessageId(castingId, 102);
         await store.saveOutcome(castingId, ResearchOutcome.Failed);
         await expect(store.findResearchNotification(castingId)).resolves.toEqual({
-            chatId: CHAT,
+            chatId: MODEL_CHAT,
             cardMessageId: 101,
             replyMessageId: 102,
             outcome: ResearchOutcome.Failed,

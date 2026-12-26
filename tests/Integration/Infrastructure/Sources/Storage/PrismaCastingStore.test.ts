@@ -16,8 +16,8 @@ afterAll(() => database.close());
 async function createOwners() {
     const { db } = database;
     const models = [
-        toFashionModel(await db.fashionModel.create({ data: { name: "Model 1" } })),
-        toFashionModel(await db.fashionModel.create({ data: { name: "Model 2" } })),
+        toFashionModel(await db.fashionModel.create({ data: { name: "Model 1", telegramChatId: 1n } })),
+        toFashionModel(await db.fashionModel.create({ data: { name: "Model 2", telegramChatId: 2n } })),
     ] as const;
     const agencies = [
         toAgency(await db.agency.create({ data: { name: "A1", emailDomain: "a1.example", template: "fashion" } })),

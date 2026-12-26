@@ -52,6 +52,7 @@ test("stores the token encrypted, readable only for its own model and with the s
     const other = await database.db.fashionModel.create({
         data: {
             name: "Other",
+            telegramChatId: 1n,
             gmailAddress: "other@gmail.com",
             googleRefreshTokenEnc,
             gmailHistoryId: "1",

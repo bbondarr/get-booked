@@ -40,16 +40,8 @@ describe("NotifyModelUseCase", () => {
 
     test("announces a card again that was sent before, in case that failed the first time", async () => {
         findNotification.mockResolvedValue({ ...unsent, messageId: 5 });
-        await useCase.execute({ castingId: "casting-1" });
+        await expect(useCase.execute({ castingId: "casting-1" })).resolves.toBe(NotifyModelResult.AlreadySent);
         expect(cardSent).toHaveBeenCalledTimes(1);
-    });
-
-    test.each([
-        [NotifyModelResult.AlreadySent, { ...unsent, messageId: 5 }],
-        [NotifyModelResult.NotLinked, { ...unsent, chatId: null }],
-    ])("sends nothing when %s", async (result, notification) => {
-        findNotification.mockResolvedValue(notification);
-        await expect(useCase.execute({ castingId: "casting-1" })).resolves.toBe(result);
         expect(sendCard).not.toHaveBeenCalled();
     });
 

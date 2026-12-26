@@ -7,8 +7,7 @@ export interface ConnectedMailbox {
     readonly refreshToken: string;
     readonly position: MailboxPosition;
     readonly gmailAddress: string;
-    /** null when the model has no Telegram chat. */
-    readonly chatId: number | null;
+    readonly chatId: number;
 }
 
 export interface MailboxStoreInterface {

@@ -483,6 +483,7 @@ a brand summary and a few reference photos.
 - **Encryption:** AES-256-GCM, tied to the model id. A wrong `TOKEN_ENCRYPTION_KEY` is an error, not lost access, so that a mistake in the environment does not disconnect everybody. After a lost key, set `models.googleRefreshTokenEnc` to null; the bot then hands out new links.
 - **Without a Google client** sign-up ends with the address and the poller is idle. The poller also needs the bot token, to reach the model when access is lost.
 - **On a laptop** the redirect address is `localhost`, so the link has to be opened on that computer.
+- **Every model has a Telegram chat** (2026-12-26): `models.telegramChatId` is required, because models come only from sign-up (D41). The handling for models without a chat, and `not_linked`, are gone.
 - **Not built:** asking the model about a casting PDF from an unknown sender (D13) stays in M6.
 
 ---

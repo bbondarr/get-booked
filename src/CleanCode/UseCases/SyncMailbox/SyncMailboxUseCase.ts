@@ -194,12 +194,9 @@ export class SyncMailboxUseCase {
     private async handleLostAccess(modelId: string, mailbox: ConnectedMailbox, error: Error): Promise<void> {
         const { chatId, gmailAddress } = mailbox;
 
-        if (chatId !== null) {
-            await this.messenger.sendReconnectRequest(chatId, this.links.connectLink({ modelId, gmailAddress }));
-        }
-
+        await this.messenger.sendReconnectRequest(chatId, this.links.connectLink({ modelId, gmailAddress }));
         await this.store.disconnect(modelId);
-        this.logger.error("Gmail disconnected", { modelId, modelTold: chatId !== null, error });
+        this.logger.error("Gmail disconnected", { modelId, error });
         await this.alerts.send({ step: "Gmail disconnected", reference: `Model ${modelId}`, error });
     }
 
