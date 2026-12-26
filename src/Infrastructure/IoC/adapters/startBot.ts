@@ -1,7 +1,7 @@
 import { registerBotHandlers } from "../../Entrypoints/Bot/registerBotHandlers.js";
 import { createBot, toLoggableError } from "../../Sources/Telegram/createTelegramApi.js";
 import { Container } from "../container.js";
-import { createRegisterModel, telegramSettings } from "../useCases.js";
+import { createRegisterModel, googleSettings, telegramSettings } from "../useCases.js";
 
 /**
  * Telegram long polling for sign-up (D12, D40, D41). Returns how to stop it.
@@ -12,8 +12,9 @@ export function startBot(container: Container, onFailure: () => void): () => voi
     const { logger } = container;
     const settings = telegramSettings(container);
 
-    if (!settings) {
-        logger.warning("TELEGRAM_BOT_TOKEN is not set; bot is idle");
+    // Without Google, people could sign up but would never get a casting.
+    if (!settings || !googleSettings(container)) {
+        logger.warning("GOOGLE_CLIENT_ID or TELEGRAM_BOT_TOKEN is not set; bot is idle");
         const keepAlive = setInterval(() => undefined, 60_000);
 
         return () => clearInterval(keepAlive);

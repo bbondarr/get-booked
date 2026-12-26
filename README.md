@@ -34,7 +34,7 @@ npm run ingest -- samples/<file>.pdf --model <model id>
 
 The worker asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`).
 
-Sign up through Telegram (M2). Create a bot with [@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`, then:
+Sign up through Telegram (M2). Create a bot with [@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`, set up Gmail as described in [docs/SETUP.md](docs/SETUP.md#gmail), then:
 
 ```bash
 npm run dev   # keep it running; one bot per token
@@ -44,9 +44,10 @@ A new user presses Start and then:
 
 1. sends the password,
 2. chooses their agency from the list (`npm run seed` creates it; agencies are defined in `seedAgencies.ts`),
-3. sends their Gmail address.
+3. sends their Gmail address,
+4. opens the link to Google and allows reading emails.
 
-The bot then logs the model's id (`Model registered`), which `ingest` needs until Gmail is connected (M4). The address is only stored for now; reading the mailbox also needs the user's consent at Google, which comes with M4.
+The bot then logs the model's id (`Model registered`), which `ingest` needs.
 
 Once a chat is connected, the worker sends each new casting as a card. To send the card of a casting that has none yet: `npm run notify -- <casting id>`.
 

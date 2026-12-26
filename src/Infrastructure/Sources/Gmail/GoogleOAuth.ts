@@ -1,5 +1,5 @@
+import { auth, gmail } from "@googleapis/gmail";
 import { z } from "zod";
-import { GmailLinksInterface } from "../../../CleanCode/Shared/Contract/gmailLinks.contracts.js";
 import {
     Consent,
     ConsentOutcome,
@@ -9,13 +9,15 @@ import { GmailInterface } from "../../../CleanCode/UseCases/SyncMailbox/syncMail
 import { GmailAccessLostException } from "../../../CleanCode/UseCases/SyncMailbox/syncMailbox.exceptions.js";
 import { SecretBox } from "../Crypto/SecretBox.js";
 import { GmailInbox } from "./GmailInbox.js";
-import { GoogleApiError, googleRequest } from "./googleRequest.js";
+import { askGoogle, GoogleApiError } from "./googleApiError.js";
 
-const CONSENT_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 const LINK_CONTEXT = "gmail-connect-link";
 /** RFC 6749: the code or refresh token is invalid, expired or withdrawn. */
 const INVALID_GRANT = "invalid_grant";
+const TIMEOUT_MS = 30_000;
+
+type OAuthClient = InstanceType<typeof auth.OAuth2>;
 
 export const LINK_VALID_HOURS = 24;
 
@@ -29,14 +31,9 @@ export interface GoogleSettings {
 }
 
 const LinkSchema = z.object({ modelId: z.string(), expiresAt: z.number() });
-const TokensSchema = z.object({
-    access_token: z.string().min(1),
-    refresh_token: z.string().min(1).optional(),
-    scope: z.string().default(""),
-});
 
 /** Consent and tokens for `gmail.readonly` (D6). */
-export class GoogleOAuth implements GmailLinksInterface, GmailConsentInterface, GmailInterface {
+export class GoogleOAuth implements GmailConsentInterface, GmailInterface {
     constructor(
         private readonly settings: GoogleSettings,
         private readonly box: SecretBox
@@ -44,20 +41,15 @@ export class GoogleOAuth implements GmailLinksInterface, GmailConsentInterface, 
 
     connectLink({ modelId, gmailAddress }: { modelId: string; gmailAddress: string }): string {
         const expiresAt = new Date().getTime() + LINK_VALID_HOURS * 60 * 60_000;
-        const url = new URL(CONSENT_URL);
-        url.search = new URLSearchParams({
-            client_id: this.settings.clientId,
-            redirect_uri: this.settings.redirectUri,
-            response_type: "code",
+
+        return this.client().generateAuthUrl({
             scope: SCOPE,
             // Both are needed to get a refresh token every time, not only at the first consent.
             access_type: "offline",
             prompt: "consent",
             login_hint: gmailAddress,
             state: this.box.seal(JSON.stringify({ modelId, expiresAt }), LINK_CONTEXT),
-        }).toString();
-
-        return url.toString();
+        });
     }
 
     readLink(state: string): string | null {
@@ -73,18 +65,17 @@ export class GoogleOAuth implements GmailLinksInterface, GmailConsentInterface, 
     }
 
     async redeem(code: string): Promise<Consent> {
-        const tokens = await this.requestTokens({
-            grant_type: "authorization_code",
-            code,
-            redirect_uri: this.settings.redirectUri,
-        });
+        const client = this.client();
+        const answer = await orNullIfInvalid(client.getToken(code));
 
-        if (!tokens) {
+        if (!answer) {
             return { outcome: ConsentOutcome.Expired };
         }
 
+        const { tokens } = answer;
+
         // The owner can sign in and still leave the permission unticked.
-        if (!tokens.scope.split(" ").includes(SCOPE)) {
+        if (!tokens.scope?.split(" ").includes(SCOPE)) {
             return { outcome: ConsentOutcome.PermissionMissing };
         }
 
@@ -92,38 +83,52 @@ export class GoogleOAuth implements GmailLinksInterface, GmailConsentInterface, 
             throw new Error("Google gave no refresh token");
         }
 
-        const profile = await this.inbox(tokens.access_token).profile();
+        client.setCredentials(tokens);
+        const profile = await this.inbox(client).profile();
 
         return { outcome: ConsentOutcome.Granted, refreshToken: tokens.refresh_token, ...profile };
     }
 
     async openInbox(refreshToken: string): Promise<GmailInbox> {
-        const tokens = await this.requestTokens({ grant_type: "refresh_token", refresh_token: refreshToken });
+        const client = this.client();
+        client.setCredentials({ refresh_token: refreshToken });
 
-        if (!tokens) {
+        // Now and not at the first request, to find out whether there still is access.
+        if (!(await orNullIfInvalid(client.getAccessToken()))) {
             throw new GmailAccessLostException();
         }
 
-        return this.inbox(tokens.access_token);
+        return this.inbox(client);
     }
 
-    private inbox(accessToken: string): GmailInbox {
-        return new GmailInbox(this.settings.gmailApiUrl, accessToken);
+    private client(): OAuthClient {
+        const { clientId, clientSecret, redirectUri, tokenUrl } = this.settings;
+
+        return new auth.OAuth2({
+            clientId,
+            clientSecret,
+            redirectUri,
+            endpoints: { oauth2TokenUrl: tokenUrl },
+            transporterOptions: { timeout: TIMEOUT_MS },
+        });
     }
 
-    /** null when Google does not accept the code or refresh token (any more). */
-    private async requestTokens(grant: Readonly<Record<string, string>>): Promise<z.infer<typeof TokensSchema> | null> {
-        const { clientId, clientSecret, tokenUrl } = this.settings;
-        const body = new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...grant });
+    private inbox(client: OAuthClient): GmailInbox {
+        return new GmailInbox(
+            gmail({ version: "v1", auth: client, rootUrl: this.settings.gmailApiUrl, timeout: TIMEOUT_MS })
+        );
+    }
+}
 
-        try {
-            return await googleRequest(tokenUrl, { method: "POST", body }, TokensSchema);
-        } catch (error) {
-            if (error instanceof GoogleApiError && error.code === INVALID_GRANT) {
-                return null;
-            }
-
-            throw error;
+/** null when Google does not accept the code or refresh token (any more). */
+async function orNullIfInvalid<T>(request: Promise<T>): Promise<T | null> {
+    try {
+        return await askGoogle(request);
+    } catch (error) {
+        if (error instanceof GoogleApiError && error.code === INVALID_GRANT) {
+            return null;
         }
+
+        throw error;
     }
 }

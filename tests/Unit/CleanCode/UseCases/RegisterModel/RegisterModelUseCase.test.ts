@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "@jest/globals";
-import { GmailLinksInterface } from "../../../../../src/CleanCode/Shared/Contract/gmailLinks.contracts.js";
 import { AgencyOption } from "../../../../../src/CleanCode/UseCases/RegisterModel/registerModel.contracts.js";
 import {
     BLOCKED_MINUTES,
@@ -36,7 +35,7 @@ describe("RegisterModelUseCase", () => {
 
         return Promise.resolve();
     };
-    const create = (password: string | null, gmailLinks: GmailLinksInterface | null = null) =>
+    const create = (password: string | null) =>
         new RegisterModelUseCase(
             password,
             {
@@ -56,13 +55,17 @@ describe("RegisterModelUseCase", () => {
                     Promise.resolve([...models.values()].some(({ gmailAddress }) => gmailAddress === address)),
                 saveGmail: (modelId, gmailAddress) => update(modelId, { gmailAddress }),
             },
-            gmailLinks,
+            { connectLink: ({ modelId, gmailAddress }) => `link:${modelId}:${gmailAddress}` },
             new SilentLogger()
         );
     const act = (action: SignUpAction, chatId = 42) => useCase.execute({ chatId, name: "Anna B", action });
     const open = () => act({ type: SignUpActionType.Open });
     const send = (text: string, chatId = 42) => act({ type: SignUpActionType.Text, text }, chatId);
     const choose = (agencyId: string, chatId = 42) => act({ type: SignUpActionType.Agency, agencyId }, chatId);
+    const connectNeeded = (address: string) => ({
+        status: RegisterModelStatus.GmailConnectNeeded,
+        connectUrl: `link:model-42:${address}`,
+    });
     const agencyNeeded = () => ({ status: RegisterModelStatus.AgencyNeeded, agencies });
 
     beforeEach(() => {
@@ -78,17 +81,20 @@ describe("RegisterModelUseCase", () => {
         jest.useRealTimers();
     });
 
-    test("asks for password, agency and Gmail address, then is done", async () => {
+    test("asks for password, agency, Gmail address and access to it, then is done", async () => {
         await expect(open()).resolves.toEqual({ status: RegisterModelStatus.PasswordNeeded });
         await expect(send(" open sesame ")).resolves.toEqual(agencyNeeded());
         await expect(choose("b")).resolves.toEqual({ status: RegisterModelStatus.GmailNeeded });
-        await expect(send("Anna@Gmail.com")).resolves.toEqual({ status: RegisterModelStatus.Registered });
+        await expect(send("Anna@Gmail.com")).resolves.toEqual(connectNeeded("anna@gmail.com"));
 
+        await update("model-42", { gmailConnected: true });
         const done = { status: RegisterModelStatus.AlreadyRegistered };
         await expect(open()).resolves.toEqual(done);
         await expect(send("other@gmail.com")).resolves.toEqual(done);
         await expect(choose("a")).resolves.toEqual(done);
-        expect([...models]).toEqual([[42, { name: "Anna B", agencyId: "b", gmailAddress: "anna@gmail.com" }]]);
+        expect([...models]).toEqual([
+            [42, { name: "Anna B", agencyId: "b", gmailAddress: "anna@gmail.com", gmailConnected: true }],
+        ]);
     });
 
     test("continues at the missing step after a restart, without the password", async () => {
@@ -133,7 +139,7 @@ describe("RegisterModelUseCase", () => {
         await choose("a");
         await expect(send("anna@example.com")).resolves.toEqual({ status: RegisterModelStatus.InvalidGmail });
         await expect(send("Taken@gmail.com")).resolves.toEqual({ status: RegisterModelStatus.GmailTaken });
-        await expect(send("anna@gmail.com")).resolves.toEqual({ status: RegisterModelStatus.Registered });
+        await expect(send("anna@gmail.com")).resolves.toEqual(connectNeeded("anna@gmail.com"));
     });
 
     test.each(["", "Open Sesame", "open"])("rejects the password %j", async (password) => {
@@ -160,21 +166,13 @@ describe("RegisterModelUseCase", () => {
         expect(models.size).toBe(0);
     });
 
-    describe("with a Google client", () => {
-        const connectNeeded = (address: string) => ({
-            status: RegisterModelStatus.GmailConnectNeeded,
-            connectUrl: `link:model-42:${address}`,
-        });
-
+    describe("until Gmail is connected", () => {
         beforeEach(async () => {
-            useCase = create("open sesame", {
-                connectLink: ({ modelId, gmailAddress }) => `link:${modelId}:${gmailAddress}`,
-            });
             await send("open sesame");
             await choose("a");
         });
 
-        test("ends with a connect link, and gives a new one until Gmail is connected", async () => {
+        test("every message brings a new connect link", async () => {
             await expect(send("anna@gmail.com")).resolves.toEqual(connectNeeded("anna@gmail.com"));
             await expect(open()).resolves.toEqual(connectNeeded("anna@gmail.com"));
             await expect(send("hello?")).resolves.toEqual(connectNeeded("anna@gmail.com"));
@@ -186,7 +184,7 @@ describe("RegisterModelUseCase", () => {
             expect(models.get(42)).toMatchObject({ gmailAddress: "anna@gmail.com" });
         });
 
-        test("lets a wrong address be corrected until Gmail is connected", async () => {
+        test("a wrong address can be corrected", async () => {
             models.set(1, { name: "Other", agencyId: "a", gmailAddress: "taken@gmail.com" });
             await send("typo@gmail.com");
             await expect(send("taken@gmail.com")).resolves.toEqual({ status: RegisterModelStatus.GmailTaken });

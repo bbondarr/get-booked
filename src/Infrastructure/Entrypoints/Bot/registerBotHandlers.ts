@@ -27,7 +27,6 @@ const REGISTER_REPLIES: Record<RegisterModelStatus, string> = {
         "Almost done! Please connect your Gmail, so that I can find your agency's emails in it. " +
         "Google will warn that it hasn't verified this app: choose Advanced, then continue, and allow reading emails.\n\n" +
         "Wrong address? Just send me the right one.",
-    [RegisterModelStatus.Registered]: "✅ You're signed up. New castings will arrive in this chat.",
     [RegisterModelStatus.AlreadyRegistered]: "✅ You're signed up. New castings will arrive in this chat.",
 };
 

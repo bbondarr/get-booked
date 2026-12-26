@@ -1,5 +1,7 @@
 // Contracts owned by the use case (ts-usecase-002, D26); implemented in Infrastructure/Sources.
 
+import { AdminAlertsInterface } from "../../Shared/Contract/adminAlerts.contracts.js";
+import { GmailLinksInterface } from "../../Shared/Contract/gmailLinks.contracts.js";
 import { MailboxPosition } from "../../Shared/Domain/mailboxPosition.js";
 import { IncomingCastingEmail } from "../ProcessCastingEmail/processCastingEmail.types.js";
 
@@ -60,7 +62,7 @@ export interface InboxInterface {
     readEmail(messageId: string): Promise<MailboxEmail | null>;
 }
 
-export interface GmailInterface {
+export interface GmailInterface extends GmailLinksInterface {
     /** @throws GmailAccessLostException */
     openInbox(refreshToken: string): Promise<InboxInterface>;
 }
@@ -70,6 +72,6 @@ export interface EmailEventsPublisherInterface {
     emailReceived(email: IncomingCastingEmail): Promise<void>;
 }
 
-export interface MailboxMessengerInterface {
+export interface MailboxMessengerInterface extends AdminAlertsInterface {
     sendReconnectRequest(chatId: number, connectUrl: string): Promise<void>;
 }

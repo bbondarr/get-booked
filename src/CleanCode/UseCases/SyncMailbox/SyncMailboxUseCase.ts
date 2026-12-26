@@ -1,5 +1,3 @@
-import { AdminAlertsInterface } from "../../Shared/Contract/adminAlerts.contracts.js";
-import { GmailLinksInterface } from "../../Shared/Contract/gmailLinks.contracts.js";
 import { LoggerInterface } from "../../Shared/Contract/logger.contracts.js";
 import { emailDomain } from "../../Shared/Domain/emailAddress.js";
 import {
@@ -32,9 +30,7 @@ export class SyncMailboxUseCase {
         private readonly gmail: GmailInterface,
         private readonly store: MailboxStoreInterface,
         private readonly publisher: EmailEventsPublisherInterface,
-        private readonly links: GmailLinksInterface,
         private readonly messenger: MailboxMessengerInterface,
-        private readonly alerts: AdminAlertsInterface,
         private readonly logger: LoggerInterface
     ) {}
 
@@ -168,7 +164,7 @@ export class SyncMailboxUseCase {
             if (pdf.sizeBytes > MAX_PDF_BYTES) {
                 const error = new PdfTooLargeException(pdf.sizeBytes);
                 this.logger.error("PDF skipped", { modelId, messageId: id, error });
-                await this.alerts.sendAlert({ step: "PDF skipped", reference: `Email ${id}`, error });
+                await this.messenger.sendAlert({ step: "PDF skipped", reference: `Email ${id}`, error });
                 continue;
             }
 
@@ -194,10 +190,10 @@ export class SyncMailboxUseCase {
     private async handleLostAccess(modelId: string, mailbox: ConnectedMailbox, error: Error): Promise<void> {
         const { chatId, gmailAddress } = mailbox;
 
-        await this.messenger.sendReconnectRequest(chatId, this.links.connectLink({ modelId, gmailAddress }));
+        await this.messenger.sendReconnectRequest(chatId, this.gmail.connectLink({ modelId, gmailAddress }));
         await this.store.disconnect(modelId);
         this.logger.error("Gmail disconnected", { modelId, error });
-        await this.alerts.sendAlert({ step: "Gmail disconnected", reference: `Model ${modelId}`, error });
+        await this.messenger.sendAlert({ step: "Gmail disconnected", reference: `Model ${modelId}`, error });
     }
 
     private async handleFailure(modelId: string, error: unknown): Promise<void> {
@@ -206,7 +202,7 @@ export class SyncMailboxUseCase {
         this.logger.error("Mailbox not checked, will be tried again", { modelId, failures, error });
 
         if (failures === FAILURES_BEFORE_ALERT) {
-            await this.alerts.sendAlert({ step: "Mailbox not checked", reference: `Model ${modelId}`, error });
+            await this.messenger.sendAlert({ step: "Mailbox not checked", reference: `Model ${modelId}`, error });
         }
     }
 }

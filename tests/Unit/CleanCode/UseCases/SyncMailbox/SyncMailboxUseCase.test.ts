@@ -96,7 +96,10 @@ beforeEach(() => {
         return Promise.resolve();
     });
     useCase = new SyncMailboxUseCase(
-        { openInbox: (token) => openInbox(token) },
+        {
+            openInbox: (token) => openInbox(token),
+            connectLink: ({ modelId, gmailAddress }) => `link:${modelId}:${gmailAddress}`,
+        },
         {
             listAgencyDomains: () => Promise.resolve(["fashionmodel.it"]),
             listConnected: () => Promise.resolve([...connected]),
@@ -126,9 +129,8 @@ beforeEach(() => {
             },
         },
         { emailReceived: (email) => publish(email) },
-        { connectLink: ({ modelId, gmailAddress }) => `link:${modelId}:${gmailAddress}` },
-        { sendReconnectRequest: (chat, url) => sendReconnectRequest(chat, url) },
         {
+            sendReconnectRequest: (chat, url) => sendReconnectRequest(chat, url),
             sendAlert: (alert) => {
                 alerts.push(alert);
 
