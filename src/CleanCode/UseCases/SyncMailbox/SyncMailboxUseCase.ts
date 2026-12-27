@@ -32,10 +32,12 @@ export class SyncMailboxUseCase {
         private readonly publisher: EmailEventsPublisherInterface,
         private readonly messenger: MailboxMessengerInterface,
         private readonly logger: LoggerInterface
-    ) {}
+    ) { }
 
     /** Aborting `signal` stops after the email in progress. */
     async execute(signal: AbortSignal): Promise<void> {
+        this.logger.info("Syncing mailboxes");
+
         const domains = await this.store.listAgencyDomains();
 
         for (const modelId of await this.store.listConnected()) {
