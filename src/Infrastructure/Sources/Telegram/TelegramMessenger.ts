@@ -9,9 +9,9 @@ import {
 } from "../../../CleanCode/UseCases/NotifyResearch/notifyResearch.contracts.js";
 import { BrandPhoto } from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { MailboxMessengerInterface } from "../../../CleanCode/UseCases/SyncMailbox/syncMailbox.contracts.js";
-import { castingCardHtml } from "./castingCardHtml.js";
 import { callTelegram, toLoggableError } from "./createTelegramApi.js";
-import { photoCaption, researchReplyHtml } from "./researchReplyHtml.js";
+import { photoCaption, researchReplyHtml } from "./Html/researchReplyHtml.js";
+import { castingCardHtml } from "./Html/castingCardHtml.js";
 
 /** Telegram allows 4096 characters per message; database errors can be longer. */
 const MAX_ERROR_LENGTH = 1000;
@@ -49,11 +49,11 @@ export class TelegramMessenger
         const photos = await this.sendPhotos(chatId, research?.photos ?? [], reply);
 
         const message = await callTelegram(() =>
-            this.api.sendMessage(chatId, researchReplyHtml(brandName, research && { ...research, photos }), {
-                ...reply,
-                parse_mode: "HTML",
-                link_preview_options: { is_disabled: true },
-            })
+            this.api.sendRichMessage(
+                chatId,
+                { html: researchReplyHtml(brandName, research && { ...research, photos }) },
+                reply
+            )
         );
 
         return message.message_id;

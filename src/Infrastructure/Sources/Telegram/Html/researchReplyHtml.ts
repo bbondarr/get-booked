@@ -6,25 +6,28 @@ import {
     FollowersSource,
     InstagramFollowers,
     PhotoKind,
-} from "../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
+} from "../../../../CleanCode/UseCases/ResearchBrand/researchBrand.types.js";
 import { escapeHtml, shorten } from "./html.js";
 
-// The brand research reply in Telegram's HTML. English only for now.
-// Because it's the simplest way to get bold text and links
+// The brand research reply (D17) in the HTML of Telegram's rich messages, where newlines do not count. English only (D25).
 
+/** Keeps the reply readable; Telegram allows 32768 characters per rich message. */
 const MAX_TEXT_LENGTH = 600;
+
+/** Telegram draws it as wide as the message, on every screen. */
+const DIVIDER = "<hr/>";
 
 /** `null` = the brand could not be researched. */
 export function researchReplyHtml(brandName: string, research: BrandResearch | null): string {
     const name = `<b>${text(brandName)}</b>`;
 
     if (!research) {
-        return `🔎 Sorry, I couldn't research ${name}.`;
+        return paragraph([`🔎 Sorry, I couldn't research ${name}.`]);
     }
 
     const { facts, photos } = research;
 
-    return [
+    const header = paragraph([
         `🔎 ${name}${facts.pronunciation ? ` (${text(facts.pronunciation)})` : ""}`,
         [
             facts.companyKind === CompanyKind.CastingAgency && "Casting agency",
@@ -32,16 +35,28 @@ export function researchReplyHtml(brandName: string, research: BrandResearch | n
         ]
             .filter(Boolean)
             .join(" · "),
+    ]);
+    const about = [
         facts.specialisation && `👗 ${text(facts.specialisation)}`,
         facts.audience && `👥 ${text(facts.audience)}`,
         facts.castsFor.length > 0 && `🎬 Has cast for: ${text(facts.castsFor.join(", "))}`,
         facts.ownBrands.length > 0 && `🏷 Its brands: ${text(facts.ownBrands.map((brand) => brand.name).join(", "))}`,
+    ]
+        .map((line) => paragraph([line]))
+        .join("");
+    const links = paragraph([
         formatInstagram(facts),
         facts.website && `🌐 <a href="${escapeHtml(facts.website)}">Official site</a>`,
-        missingPhotos(photos ?? []),
-    ]
-        .filter(Boolean)
-        .join("\n");
+    ]);
+
+    return [header, about, links + paragraph([missingPhotos(photos ?? [])])].filter(Boolean).join(DIVIDER);
+}
+
+/** Leaves out empty lines; without any line there is no paragraph. */
+function paragraph(lines: readonly (string | false | null)[]): string {
+    const content = lines.filter(Boolean).join("<br>");
+
+    return content && `<p>${content}</p>`;
 }
 
 export function photoCaption({ kind, ownBrand }: BrandPhoto): string {
