@@ -14,7 +14,7 @@ import { FashionBookingPdfParser } from "../Sources/BookingPdf/FashionBookingPdf
 import { PublicWebClient } from "../Sources/BrandSite/PublicWebClient.js";
 import { WebBrandSite } from "../Sources/BrandSite/WebBrandSite.js";
 import { SecretBox } from "../Sources/Crypto/SecretBox.js";
-import { GoogleOAuth, GoogleSettings } from "../Sources/Gmail/GoogleOAuth.js";
+import { GoogleOAuth } from "../Sources/Gmail/GoogleOAuth.js";
 import { ApifyInstagramProfiles, NoInstagramProfiles } from "../Sources/Instagram/ApifyInstagramProfiles.js";
 import { PrismaBrandStore } from "../Sources/Storage/PrismaBrandStore.js";
 import { PrismaCastingResearchStore } from "../Sources/Storage/PrismaCastingResearchStore.js";
@@ -22,8 +22,7 @@ import { PrismaCastingStore } from "../Sources/Storage/PrismaCastingStore.js";
 import { PrismaMailboxStore } from "../Sources/Storage/PrismaMailboxStore.js";
 import { PrismaModelRegistrationStore } from "../Sources/Storage/PrismaModelRegistrationStore.js";
 import { PrismaNotificationStore } from "../Sources/Storage/PrismaNotificationStore.js";
-import { createTelegramApi, TelegramSettings } from "../Sources/Telegram/createTelegramApi.js";
-import { NoAdminAlerts } from "../Sources/Telegram/NoAdminAlerts.js";
+import { createTelegramApi } from "../Sources/Telegram/createTelegramApi.js";
 import { TelegramMessenger } from "../Sources/Telegram/TelegramMessenger.js";
 import { Container } from "./container.js";
 
@@ -63,55 +62,18 @@ export function createResearchCasting(container: Container): ResearchCastingUseC
     );
 }
 
-/** null until TELEGRAM_BOT_TOKEN is set. */
-export function telegramSettings({ config }: Container): TelegramSettings | null {
-    return config.TELEGRAM_BOT_TOKEN ? { token: config.TELEGRAM_BOT_TOKEN, apiUrl: config.TELEGRAM_API_URL } : null;
+function createMessenger({ config, logger }: Container): TelegramMessenger {
+    return new TelegramMessenger(createTelegramApi(config.telegram), config.telegram.adminChatId, logger);
 }
 
-function requireTelegram(container: Container): TelegramMessenger {
-    const settings = telegramSettings(container);
+function createGoogle({ config }: Container): { readonly google: GoogleOAuth; readonly box: SecretBox } {
+    const box = new SecretBox(config.google.encryptionKey);
 
-    if (!settings) {
-        throw new Error("TELEGRAM_BOT_TOKEN is not set");
-    }
-
-    return new TelegramMessenger(
-        createTelegramApi(settings),
-        container.config.ADMIN_TELEGRAM_CHAT_ID ?? null,
-        container.logger
-    );
-}
-
-/** null until the Google client is set up; config.ts makes sure that the four variables come together. */
-export function googleSettings({ config }: Container): (GoogleSettings & { readonly encryptionKey: string }) | null {
-    const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, TOKEN_ENCRYPTION_KEY } = config;
-
-    return GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && GOOGLE_REDIRECT_URI && TOKEN_ENCRYPTION_KEY
-        ? {
-              clientId: GOOGLE_CLIENT_ID,
-              clientSecret: GOOGLE_CLIENT_SECRET,
-              redirectUri: GOOGLE_REDIRECT_URI,
-              tokenUrl: config.GOOGLE_TOKEN_URL,
-              gmailApiUrl: config.GMAIL_API_URL,
-              encryptionKey: TOKEN_ENCRYPTION_KEY,
-          }
-        : null;
-}
-
-function requireGoogle(container: Container): { readonly google: GoogleOAuth; readonly box: SecretBox } {
-    const settings = googleSettings(container);
-
-    if (!settings) {
-        throw new Error("GOOGLE_CLIENT_ID is not set");
-    }
-
-    const box = new SecretBox(Buffer.from(settings.encryptionKey, "base64"));
-
-    return { google: new GoogleOAuth(settings, box), box };
+    return { google: new GoogleOAuth(config.google, box), box };
 }
 
 export function createConnectMailbox(container: Container): ConnectMailboxUseCase {
-    const { google, box } = requireGoogle(container);
+    const { google, box } = createGoogle(container);
 
     return new ConnectMailboxUseCase(
         google,
@@ -122,13 +84,13 @@ export function createConnectMailbox(container: Container): ConnectMailboxUseCas
 
 /** Keep one instance per process: it counts failures. */
 export function createSyncMailbox(container: Container): SyncMailboxUseCase {
-    const { google, box } = requireGoogle(container);
+    const { google, box } = createGoogle(container);
 
     return new SyncMailboxUseCase(
         google,
         new PrismaMailboxStore(container.database(), box),
         container.publisher(),
-        requireTelegram(container),
+        createMessenger(container),
         container.logger.withContext({ useCase: "SyncMailbox" })
     );
 }
@@ -136,9 +98,9 @@ export function createSyncMailbox(container: Container): SyncMailboxUseCase {
 /** Keep one instance per process: it counts wrong passwords. */
 export function createRegisterModel(container: Container): RegisterModelUseCase {
     return new RegisterModelUseCase(
-        container.config.BOT_PASSWORD ?? null,
+        container.config.BOT_PASSWORD,
         new PrismaModelRegistrationStore(container.database()),
-        requireGoogle(container).google,
+        createGoogle(container).google,
         container.logger.withContext({ useCase: "RegisterModel" })
     );
 }
@@ -146,7 +108,7 @@ export function createRegisterModel(container: Container): RegisterModelUseCase 
 export function createNotifyModel(container: Container): NotifyModelUseCase {
     return new NotifyModelUseCase(
         new PrismaNotificationStore(container.database()),
-        requireTelegram(container),
+        createMessenger(container),
         container.publisher(),
         container.logger.withContext({ useCase: "NotifyModel" })
     );
@@ -155,11 +117,11 @@ export function createNotifyModel(container: Container): NotifyModelUseCase {
 export function createNotifyResearch(container: Container): NotifyResearchUseCase {
     return new NotifyResearchUseCase(
         new PrismaCastingResearchStore(container.database()),
-        requireTelegram(container),
+        createMessenger(container),
         container.logger.withContext({ useCase: "NotifyResearch" })
     );
 }
 
 export function createAdminAlerts(container: Container): AdminAlertsInterface {
-    return telegramSettings(container) ? requireTelegram(container) : new NoAdminAlerts(container.logger);
+    return createMessenger(container);
 }

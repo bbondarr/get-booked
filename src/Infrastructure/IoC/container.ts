@@ -15,7 +15,6 @@ export interface Container {
     database(): Database;
     messageBus(): MessageBus;
     publisher(): RabbitMqPublisher;
-    /** Uses ANTHROPIC_API_KEY when set, otherwise the SDK's own credential lookup. */
     anthropic(): Anthropic;
     /** Closes every client that was opened. Safe to call more than once. */
     close(): Promise<void>;
@@ -51,9 +50,7 @@ export function createContainer(): Container {
             return publisher;
         },
         anthropic() {
-            anthropic ??= config.ANTHROPIC_API_KEY
-                ? new Anthropic({ apiKey: config.ANTHROPIC_API_KEY })
-                : new Anthropic();
+            anthropic ??= new Anthropic({ apiKey: config.ANTHROPIC_API_KEY });
 
             return anthropic;
         },

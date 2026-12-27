@@ -305,16 +305,6 @@ describe("restarts", () => {
         await expect(database.db.casting.count()).resolves.toBe(1);
     });
 
-    test("cards wait while Telegram is not configured, and are sent later", async () => {
-        const first = await start({ TELEGRAM_BOT_TOKEN: "" });
-        await ingest("booking.pdf");
-        await waitFor(async () => (await broker.peek(CARDS)).length === 1);
-        await expect(first.stop()).resolves.toBe(0);
-
-        await start();
-        await waitFor(() => cards().length === 1);
-    });
-
     test("the worker carries on after losing its connection to RabbitMQ", async () => {
         const worker = await start();
         // The management API lists a new connection only after a moment.

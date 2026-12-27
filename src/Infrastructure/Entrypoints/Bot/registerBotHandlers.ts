@@ -13,7 +13,6 @@ import { toLoggableError } from "../../Sources/Telegram/createTelegramApi.js";
 // Telegram updates (D40, D41): maps messages and buttons to use case arguments and results to replies.
 
 const REGISTER_REPLIES: Record<RegisterModelStatus, string> = {
-    [RegisterModelStatus.Closed]: "Sign-up is closed at the moment.",
     [RegisterModelStatus.PasswordNeeded]: "Hi! Please send me the password you were given.",
     [RegisterModelStatus.WrongPassword]: "That password is not right. Please try again.",
     [RegisterModelStatus.TooManyAttempts]: `Too many wrong passwords. Please try again in ${BLOCKED_MINUTES} minutes.`,
