@@ -4,7 +4,7 @@ import { KEY_BYTES } from "../Sources/Crypto/SecretBox.js";
 import { LogLevel } from "../Sources/Logging/PinoLogger.js";
 
 // The only place that reads the environment (ts-usecase-009, D15).
-// Integration settings are optional until each integration is connected.
+// A missing setting stops the app at startup, so that it never runs without doing its work.
 
 export enum NodeEnv {
     Development = "development",
@@ -18,15 +18,32 @@ const optional = z
     .transform((value) => (value === "" ? undefined : value))
     .optional();
 
-/** Set together or not at all: a half-configured Google client would fail only when a model connects. */
-const GOOGLE_VARIABLES = [
-    "GOOGLE_CLIENT_ID",
-    "GOOGLE_CLIENT_SECRET",
-    "GOOGLE_REDIRECT_URI",
-    "TOKEN_ENCRYPTION_KEY",
-] as const;
+/** Names the variable, because the error would otherwise show only the path in the config. */
+const needed = (variable: string) => z.string(`${variable} is not set`).trim().min(1, `${variable} is not set`);
 
-const BaseSchema = z.object({
+const TelegramSchema = z.object({
+    token: needed("TELEGRAM_BOT_TOKEN"),
+    apiUrl: z.url().default("https://api.telegram.org"),
+    /** Optional, because the running bot tells it (/chatid). null: failure alerts are only logged. */
+    adminChatId: optional.transform((value) => value ?? null),
+});
+
+const GoogleSchema = z.object({
+    clientId: needed("GOOGLE_CLIENT_ID"),
+    clientSecret: needed("GOOGLE_CLIENT_SECRET"),
+    /** Must end in /oauth/google/callback and be registered at the Google client. */
+    redirectUri: needed("GOOGLE_REDIRECT_URI"),
+    tokenUrl: z.url().default("https://oauth2.googleapis.com/token"),
+    gmailApiUrl: z.url().default("https://gmail.googleapis.com"),
+    encryptionKey: needed("TOKEN_ENCRYPTION_KEY")
+        .transform((value) => Buffer.from(value, "base64"))
+        .refine(
+            (key) => key.length === KEY_BYTES,
+            `TOKEN_ENCRYPTION_KEY must be ${KEY_BYTES} bytes in base64: openssl rand -base64 ${KEY_BYTES}`
+        ),
+});
+
+const ConfigSchema = z.object({
     NODE_ENV: z.enum(NodeEnv).default(NodeEnv.Development),
     LOG_LEVEL: z.enum(LogLevel).default(LogLevel.Info),
     /** 0 takes any free port. */
@@ -49,38 +66,35 @@ const BaseSchema = z.object({
 
     GMAIL_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(30).default(180),
 
-    ANTHROPIC_API_KEY: optional,
+    ANTHROPIC_API_KEY: needed("ANTHROPIC_API_KEY"),
+    /** Without it, followers and Instagram photos are best effort (D35). */
     APIFY_TOKEN: optional,
-    GOOGLE_CLIENT_ID: optional,
-    GOOGLE_CLIENT_SECRET: optional,
-    /** Must end in /oauth/google/callback and be registered at the Google client. */
-    GOOGLE_REDIRECT_URI: optional,
-    GOOGLE_TOKEN_URL: z.url().default("https://oauth2.googleapis.com/token"),
-    GMAIL_API_URL: z.url().default("https://gmail.googleapis.com"),
-    TELEGRAM_BOT_TOKEN: optional,
-    BOT_PASSWORD: optional,
-    TELEGRAM_API_URL: z.url().default("https://api.telegram.org"),
-    ADMIN_TELEGRAM_CHAT_ID: optional,
-    TOKEN_ENCRYPTION_KEY: optional.refine(
-        (value) => value === undefined || Buffer.from(value, "base64").length === KEY_BYTES,
-        `Must be ${KEY_BYTES} bytes in base64: openssl rand -base64 ${KEY_BYTES}`
-    ),
-});
+    /** Whoever sends it to the bot is signed up (D40). */
+    BOT_PASSWORD: needed("BOT_PASSWORD"),
 
-const ConfigSchema = BaseSchema.superRefine((config, context) => {
-    if (!config.GOOGLE_CLIENT_ID && !config.GOOGLE_CLIENT_SECRET) {
-        return;
-    }
-
-    for (const variable of GOOGLE_VARIABLES.filter((name) => !config[name])) {
-        context.addIssue({ code: "custom", path: [variable], message: "Needed to connect Gmail" });
-    }
+    telegram: TelegramSchema,
+    google: GoogleSchema,
 });
 
 export type Config = z.infer<typeof ConfigSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-    const result = ConfigSchema.safeParse(env);
+    const result = ConfigSchema.safeParse({
+        ...env,
+        telegram: {
+            token: env["TELEGRAM_BOT_TOKEN"],
+            apiUrl: env["TELEGRAM_API_URL"],
+            adminChatId: env["ADMIN_TELEGRAM_CHAT_ID"],
+        },
+        google: {
+            clientId: env["GOOGLE_CLIENT_ID"],
+            clientSecret: env["GOOGLE_CLIENT_SECRET"],
+            redirectUri: env["GOOGLE_REDIRECT_URI"],
+            tokenUrl: env["GOOGLE_TOKEN_URL"],
+            gmailApiUrl: env["GMAIL_API_URL"],
+            encryptionKey: env["TOKEN_ENCRYPTION_KEY"],
+        },
+    });
 
     if (!result.success) {
         throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);

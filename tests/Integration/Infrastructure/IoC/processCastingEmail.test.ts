@@ -10,11 +10,11 @@ import { brandMessage } from "../../../support/anthropic/brandMessage.js";
 import { mockAnthropic, MockReply } from "../../../support/anthropic/mockAnthropic.js";
 import { incomingEmail } from "../../../support/castingData.js";
 import { createTestDatabase, TestDatabase } from "../../../support/database/createTestDatabase.js";
+import { requiredEnv } from "../../../support/requiredEnv.js";
 import { SilentLogger } from "../../../support/logging/SilentLogger.js";
 import { buildPdf } from "../../../support/pdf/buildPdf.js";
 import { bookingLines, dayPlanLines } from "../../../support/pdf/fashionLines.js";
-import { LogLevel } from "../../../../src/Infrastructure/Sources/Logging/PinoLogger.js";
-import { NodeEnv } from "../../../../src/Infrastructure/IoC/config.js";
+import { loadConfig } from "../../../../src/Infrastructure/IoC/config.js";
 
 // The use case as the composition root wires it: real PDF parser, Postgres and Anthropic SDK; only Claude's HTTP is mocked.
 
@@ -36,21 +36,7 @@ function setUp(reply: () => MockReply = () => ({ body: brandMessage("Rosso Prezi
     const castingCreated = jest.fn<RabbitMqPublisher["castingCreated"]>().mockResolvedValue();
     const publisher = { castingCreated } as unknown as RabbitMqPublisher;
     const useCase = createProcessCastingEmail({
-        config: {
-            NODE_ENV: NodeEnv.Test,
-            LOG_LEVEL: LogLevel.Fatal,
-            API_PORT: 3000,
-            RUN_GMAIL: true,
-            RUN_BOT: true,
-            RUN_WORKER: true,
-            DATABASE_URL: database.url,
-            RABBITMQ_URL: "amqp://unused.invalid",
-            GMAIL_POLL_INTERVAL_SECONDS: 180,
-            RETRY_DELAYS_SECONDS: [1],
-            GOOGLE_TOKEN_URL: "http://unused.invalid",
-            GMAIL_API_URL: "http://unused.invalid",
-            TELEGRAM_API_URL: "http://unused.invalid",
-        },
+        config: loadConfig({ ...requiredEnv, DATABASE_URL: database.url }),
         logger: new SilentLogger(),
         database: () => database.db,
         messageBus: () => {

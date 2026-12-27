@@ -10,7 +10,6 @@ import {
     createNotifyResearch,
     createProcessCastingEmail,
     createResearchCasting,
-    telegramSettings,
 } from "../useCases.js";
 import { subscribe } from "./subscribe.js";
 
@@ -23,7 +22,6 @@ import { subscribe } from "./subscribe.js";
 
 /** Has nothing to stop: container.close() finishes the messages in progress, through arnavmq.close(). */
 export async function startWorker(container: Container): Promise<void> {
-    const { logger } = container;
     // Opens the connection now so a broken RabbitMQ setup fails at startup, not on the first message.
     await container.publisher().prepare();
 
@@ -35,18 +33,14 @@ export async function startWorker(container: Container): Promise<void> {
 
     await subscribe(container, castingResearchConsumer(createResearchCasting(container)));
 
-    if (telegramSettings(container)) {
-        const notifyModel = createNotifyModel(container);
-        await subscribe(
-            container,
-            castingCardConsumer((input) => notifyModel.execute(input))
-        );
-        const notifyResearch = createNotifyResearch(container);
-        await subscribe(
-            container,
-            researchReplyConsumer((input) => notifyResearch.execute(input))
-        );
-    } else {
-        logger.warning("TELEGRAM_BOT_TOKEN is not set; cards and research replies wait in the queue");
-    }
+    const notifyModel = createNotifyModel(container);
+    await subscribe(
+        container,
+        castingCardConsumer((input) => notifyModel.execute(input))
+    );
+    const notifyResearch = createNotifyResearch(container);
+    await subscribe(
+        container,
+        researchReplyConsumer((input) => notifyResearch.execute(input))
+    );
 }

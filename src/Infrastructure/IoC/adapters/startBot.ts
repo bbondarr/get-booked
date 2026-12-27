@@ -1,7 +1,7 @@
 import { registerBotHandlers } from "../../Entrypoints/Bot/registerBotHandlers.js";
 import { createBot, toLoggableError } from "../../Sources/Telegram/createTelegramApi.js";
 import { Container } from "../container.js";
-import { createRegisterModel, googleSettings, telegramSettings } from "../useCases.js";
+import { createRegisterModel } from "../useCases.js";
 
 /**
  * Telegram long polling for sign-up (D12, D40, D41). Returns how to stop it.
@@ -9,26 +9,14 @@ import { createRegisterModel, googleSettings, telegramSettings } from "../useCas
  * `onFailure` is called when polling ends by itself.
  */
 export function startBot(container: Container, onFailure: () => void): () => void | Promise<void> {
-    const { logger } = container;
-    const settings = telegramSettings(container);
+    const { config, logger } = container;
 
-    // Without Google, people could sign up but would never get a casting.
-    if (!settings || !googleSettings(container)) {
-        logger.warning("GOOGLE_CLIENT_ID or TELEGRAM_BOT_TOKEN is not set; bot is idle");
-
-        return () => undefined;
-    }
-
-    const bot = createBot(settings);
+    const bot = createBot(config.telegram);
     const register = createRegisterModel(container);
     registerBotHandlers(bot, {
         register: (input) => register.execute(input),
         logger,
     });
-
-    if (!container.config.BOT_PASSWORD) {
-        logger.warning("BOT_PASSWORD is not set; nobody can sign up");
-    }
 
     const stopping = new AbortController();
 

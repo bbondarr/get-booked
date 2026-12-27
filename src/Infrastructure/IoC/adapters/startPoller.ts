@@ -1,5 +1,5 @@
 import { Container } from "../container.js";
-import { createSyncMailbox, googleSettings, telegramSettings } from "../useCases.js";
+import { createSyncMailbox } from "../useCases.js";
 
 /**
  * Checks every connected mailbox on an interval (D6). Returns how to stop it.
@@ -10,12 +10,6 @@ export function startPoller(container: Container): () => Promise<void> {
     const stopping = new AbortController();
     let timer: NodeJS.Timeout | undefined;
     let running = Promise.resolve();
-
-    if (!googleSettings(container) || !telegramSettings(container)) {
-        logger.warning("GOOGLE_CLIENT_ID or TELEGRAM_BOT_TOKEN is not set; poller is idle");
-
-        return () => Promise.resolve();
-    }
 
     const sync = createSyncMailbox(container);
 

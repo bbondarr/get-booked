@@ -7,7 +7,7 @@ How to start Get Booked, connect Telegram and Gmail, and run its commands.
 Requires Node 24+ and Docker.
 
 ```bash
-cp .env.example .env
+cp .env.example .env    # then fill it in, see Claude, Telegram and Gmail below
 npm install
 npm run infra:up        # Postgres + RabbitMQ
 npm run db:deploy       # apply migrations
@@ -27,6 +27,8 @@ Run only one of the two at a time: they share port 3000 and the bot token.
 - Health: `http://localhost:3000/healthz`, readiness: `http://localhost:3000/readyz`
 - RabbitMQ UI: `http://localhost:15672` (user/password from `.env`)
 
+The app stops at startup and names what is missing when a required setting is empty. Only `APIFY_TOKEN` and `ADMIN_TELEGRAM_CHAT_ID` are optional.
+
 ## Claude
 
 Set `ANTHROPIC_API_KEY` in `.env`. The worker asks Claude who a casting is for and researches each new brand, which costs API credit.
@@ -35,8 +37,7 @@ Set `ANTHROPIC_API_KEY` in `.env`. The worker asks Claude who a casting is for a
 
 1. Create a bot with [@BotFather](https://t.me/BotFather).
 2. Set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`.
-3. Set up [Gmail](#gmail) too, then restart the app: without it the bot does not start.
-4. For failure alerts, send the bot `/chatid` in the admin chat and set the answer as `ADMIN_TELEGRAM_CHAT_ID`.
+3. For failure alerts, send the bot `/chatid` in the admin chat and set the answer as `ADMIN_TELEGRAM_CHAT_ID`.
 
 ## Gmail
 

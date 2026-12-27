@@ -2,6 +2,7 @@ import { spawn, ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { requiredEnv } from "../requiredEnv.js";
 
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
@@ -22,7 +23,7 @@ export enum AppPart {
 
 /**
  * Starts src/bin/<name>.ts as its own process, like `npm run <name>`.
- * It gets only the given environment and runs outside the project, so it can never read .env
+ * It gets only requiredEnv and the given environment, and runs outside the project, so it can never read .env
  * (real API key, dev database).
  */
 export function spawnBin(name: BinName, args: readonly string[], env: Record<string, string>): ChildProcess {
@@ -30,7 +31,7 @@ export function spawnBin(name: BinName, args: readonly string[], env: Record<str
 
     return spawn(process.execPath, ["--import", tsx, script, ...args], {
         cwd: tmpdir(),
-        env: { PATH: process.env["PATH"], NODE_ENV: "test", RABBITMQ_URL: "amqp://unused.invalid", ...env },
+        env: { PATH: process.env["PATH"], NODE_ENV: "test", ...requiredEnv, ...env },
         stdio: ["ignore", "pipe", "pipe"],
     });
 }

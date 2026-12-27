@@ -14,7 +14,7 @@ Architecture: RDA, light version (D26), with the rules from the team's architect
 Requires Node 24+ and Docker.
 
 ```bash
-cp .env.example .env
+cp .env.example .env    # then fill it in, see docs/SETUP.md; the app stops when a required setting is missing
 npm install
 npm run infra:up        # Postgres + RabbitMQ
 npm run db:deploy       # apply migrations
@@ -32,7 +32,7 @@ npm run ingest -- samples/<file>.pdf --model <model id>
 
 `ingest` only puts the PDF in the queue and prints its message id. The worker stores the castings, sends the cards and logs what happened.
 
-The worker asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env` (or sign in with `ant auth login`).
+The worker asks Claude Haiku who the casting is for (brand from the note, else the CLIENT): set `ANTHROPIC_API_KEY` in `.env`.
 
 Sign up through Telegram (M2). Create a bot with [@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN` and `BOT_PASSWORD` in `.env`, set up Gmail as described in [docs/SETUP.md](docs/SETUP.md#gmail), then:
 

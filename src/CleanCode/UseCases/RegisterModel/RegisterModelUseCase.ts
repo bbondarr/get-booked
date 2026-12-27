@@ -7,8 +7,6 @@ export const MAX_WRONG_PASSWORDS = 5;
 export const BLOCKED_MINUTES = 60;
 
 export enum RegisterModelStatus {
-    /** No password is configured, so nobody can sign up. */
-    Closed = "closed",
     PasswordNeeded = "password_needed",
     WrongPassword = "wrong_password",
     TooManyAttempts = "too_many_attempts",
@@ -63,7 +61,7 @@ export class RegisterModelUseCase {
     private readonly wrongPasswords = new Map<number, { count: number; lastAt: number }>();
 
     constructor(
-        private readonly password: string | null,
+        private readonly password: string,
         private readonly store: ModelRegistrationStoreInterface,
         private readonly gmailLinks: GmailLinksInterface,
         private readonly logger: LoggerInterface
@@ -97,10 +95,6 @@ export class RegisterModelUseCase {
     }
 
     private async enterPassword(chatId: number, name: string, action: SignUpAction): Promise<RegisterModelResult> {
-        if (this.password === null) {
-            return { status: RegisterModelStatus.Closed };
-        }
-
         if (action.type !== SignUpActionType.Text) {
             return { status: RegisterModelStatus.PasswordNeeded };
         }

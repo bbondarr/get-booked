@@ -35,9 +35,9 @@ describe("RegisterModelUseCase", () => {
 
         return Promise.resolve();
     };
-    const create = (password: string | null) =>
+    const create = () =>
         new RegisterModelUseCase(
-            password,
+            "open sesame",
             {
                 findSignUp: (chatId) => {
                     const row = models.get(chatId);
@@ -75,7 +75,7 @@ describe("RegisterModelUseCase", () => {
             { id: "a", name: "Agency A" },
             { id: "b", name: "Agency B" },
         ];
-        useCase = create("open sesame");
+        useCase = create();
     });
     afterEach(() => {
         jest.useRealTimers();
@@ -99,12 +99,12 @@ describe("RegisterModelUseCase", () => {
 
     test("continues at the missing step after a restart, without the password", async () => {
         await send("open sesame");
-        useCase = create("open sesame");
+        useCase = create();
         await expect(open()).resolves.toEqual(agencyNeeded());
         await expect(send("Agency A")).resolves.toEqual(agencyNeeded());
 
         await choose("a");
-        useCase = create("changed");
+        useCase = create();
         await expect(open()).resolves.toEqual({ status: RegisterModelStatus.GmailNeeded });
     });
 
@@ -157,13 +157,6 @@ describe("RegisterModelUseCase", () => {
 
         jest.advanceTimersByTime(BLOCKED_MINUTES * 60_000);
         await expect(send("open sesame")).resolves.toEqual(agencyNeeded());
-    });
-
-    test("lets nobody in without a configured password", async () => {
-        useCase = create(null);
-        await expect(open()).resolves.toEqual({ status: RegisterModelStatus.Closed });
-        await expect(send("")).resolves.toEqual({ status: RegisterModelStatus.Closed });
-        expect(models.size).toBe(0);
     });
 
     describe("until Gmail is connected", () => {

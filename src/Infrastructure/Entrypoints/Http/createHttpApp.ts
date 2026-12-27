@@ -7,7 +7,7 @@ import { gmailCallback } from "./gmailCallback.js";
 
 export function createHttpApp(dependencies: {
     readonly database: Database;
-    /** null without a Google client, or when another process runs Gmail. */
+    /** null when another process runs Gmail. */
     readonly connectMailbox: Parameters<typeof gmailCallback>[0] | null;
     readonly logger: LoggerInterface;
 }): Express {
