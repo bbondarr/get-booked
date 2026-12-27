@@ -4,8 +4,8 @@ import { startPoller } from "../Infrastructure/IoC/adapters/startPoller.js";
 import { startWorker } from "../Infrastructure/IoC/adapters/startWorker.js";
 import { createContainer } from "../Infrastructure/IoC/container.js";
 
-// The app (D47): one process with one container. RUN_API, RUN_BOT, RUN_POLLER and RUN_WORKER choose
-// what it runs; everything is on by default. Stops cleanly on SIGTERM/SIGINT (ts-entrypoints-008, D15).
+// The app (D47): one process with one container. RUN_GMAIL, RUN_BOT and RUN_WORKER choose
+// what it runs; everything is on by default. The health checks always run. Stops cleanly on SIGTERM/SIGINT (ts-entrypoints-008, D15).
 
 const container = createContainer();
 const { config, logger } = container;
@@ -13,19 +13,17 @@ const stops: (() => void | Promise<void>)[] = [];
 let stopping = false;
 
 async function start(): Promise<void> {
-    if (!(config.RUN_API || config.RUN_BOT || config.RUN_POLLER || config.RUN_WORKER)) {
-        throw new Error("Nothing to run: RUN_API, RUN_BOT, RUN_POLLER and RUN_WORKER are all false");
+    if (!(config.RUN_GMAIL || config.RUN_BOT || config.RUN_WORKER)) {
+        throw new Error("Nothing to run: RUN_GMAIL, RUN_BOT and RUN_WORKER are all false");
     }
 
-    if (config.RUN_API) {
-        stops.push(await startApi(container));
-    }
+    stops.push(await startApi(container));
 
     if (config.RUN_BOT) {
         stops.push(startBot(container, () => void shutdown(1)));
     }
 
-    if (config.RUN_POLLER) {
+    if (config.RUN_GMAIL) {
         stops.push(startPoller(container));
     }
 

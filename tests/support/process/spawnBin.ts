@@ -15,9 +15,8 @@ export enum BinName {
 
 /** The parts of the app, by the variable that switches each one on (D47). */
 export enum AppPart {
-    Api = "RUN_API",
+    Gmail = "RUN_GMAIL",
     Bot = "RUN_BOT",
-    Poller = "RUN_POLLER",
     Worker = "RUN_WORKER",
 }
 
@@ -36,11 +35,11 @@ export function spawnBin(name: BinName, args: readonly string[], env: Record<str
     });
 }
 
-/** Starts the app with only the given parts. */
+/** Starts the app with only the given parts, on any free port unless `env` has one. */
 export function spawnApp(parts: readonly AppPart[], env: Record<string, string>): ChildProcess {
     const flags = Object.fromEntries(Object.values(AppPart).map((part) => [part, String(parts.includes(part))]));
 
-    return spawnBin(BinName.Main, [], { ...flags, ...env });
+    return spawnBin(BinName.Main, [], { API_PORT: "0", ...flags, ...env });
 }
 
 export interface BinResult {

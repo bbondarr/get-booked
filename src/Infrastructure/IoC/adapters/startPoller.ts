@@ -13,13 +13,8 @@ export function startPoller(container: Container): () => Promise<void> {
 
     if (!googleSettings(container) || !telegramSettings(container)) {
         logger.warning("GOOGLE_CLIENT_ID or TELEGRAM_BOT_TOKEN is not set; poller is idle");
-        timer = setInterval(() => undefined, 60_000);
 
-        return () => {
-            clearInterval(timer);
-
-            return Promise.resolve();
-        };
+        return () => Promise.resolve();
     }
 
     const sync = createSyncMailbox(container);

@@ -78,14 +78,13 @@ docker compose --profile app up --build --remove-orphans
 
 | Part | Variable | Role |
 |---|---|---|
-| API | `RUN_API` | HTTP: health, Google OAuth callback |
 | Bot | `RUN_BOT` | Telegram long polling: sign-up |
-| Poller | `RUN_POLLER` | Polls Gmail, publishes `email.received` |
+| Gmail | `RUN_GMAIL` | Google OAuth callback; polls Gmail, publishes `email.received` |
 | Worker | `RUN_WORKER` | Extraction, brand research, notifications |
 
-All are on by default. To run without the bot, for example: `RUN_BOT=false npm run dev`.
+The health checks (`/healthz`, `/readyz`) run in every process. All parts are on by default. To run without the bot, for example: `RUN_BOT=false npm run dev`.
 
-The bot and the poller must run only once, so run one replica of the whole app. To scale the API or the worker, start more replicas with `RUN_BOT=false` and `RUN_POLLER=false`.
+Gmail and the bot must run only once, so run one replica of the whole app. Workers can have more replicas: only brand research then runs in parallel, the other queues are handled by one worker at a time.
 
 ## Queues
 

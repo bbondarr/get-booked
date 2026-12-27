@@ -15,9 +15,8 @@ export function startBot(container: Container, onFailure: () => void): () => voi
     // Without Google, people could sign up but would never get a casting.
     if (!settings || !googleSettings(container)) {
         logger.warning("GOOGLE_CLIENT_ID or TELEGRAM_BOT_TOKEN is not set; bot is idle");
-        const keepAlive = setInterval(() => undefined, 60_000);
 
-        return () => clearInterval(keepAlive);
+        return () => undefined;
     }
 
     const bot = createBot(settings);

@@ -28,6 +28,7 @@ const CHAT = 7_000_000_001;
 const ADMIN_CHAT = "-100200";
 const EMAILS = "process-casting-email";
 const CARDS = "notify-model";
+const REPLIES = "notify-research";
 
 let database: TestDatabase;
 let broker: TestBroker;
@@ -122,6 +123,32 @@ describe("ingest", () => {
             { modelId, client: "MDP SRL", brand: { name: "Rosso Prezioso" } },
         ]);
         await expect(worker.stop()).resolves.toBe(0);
+    });
+
+    test("two workers send each research reply once, and one takes over from the other", async () => {
+        const first = await start();
+        const second = await start();
+        await ingest("day-plan.pdf");
+        await waitFor(() => replies().length === 2);
+        await waitFor(async () => (await database.db.casting.count({ where: { researchMessageId: null } })) === 0);
+
+        // As if the card and the research of both castings were announced at the same moment.
+        const castings = await database.db.casting.findMany();
+        const announceAgain = async () => {
+            await database.db.casting.updateMany({ data: { researchMessageId: null } });
+            const twice = castings.flatMap(({ id }) => [id, id]);
+            await Promise.all(twice.map((castingId) => broker.put(REPLIES, JSON.stringify({ castingId }))));
+        };
+        await announceAgain();
+        await waitFor(() => replies().length >= 4);
+        await expect(first.stop()).resolves.toBe(0); // Finishes the message in progress.
+        await waitFor(async () => (await broker.peek(REPLIES)).length === 0);
+        expect(replies()).toHaveLength(4);
+
+        await announceAgain();
+        await waitFor(() => replies().length >= 6);
+        await expect(second.stop()).resolves.toBe(0);
+        expect(replies()).toHaveLength(6);
     });
 
     test("a second email with the same day plan creates no new castings", async () => {

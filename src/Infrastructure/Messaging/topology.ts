@@ -34,11 +34,17 @@ export const deadQueue = (queue: QueueName): string => `${queue}.dead`;
 /** The delay is part of the name because RabbitMQ refuses to change it on an existing queue. */
 export const retryQueue = (queue: QueueName, delaySeconds: number): string => `${queue}.retry.${delaySeconds}s`;
 
-/** Must be the same wherever the queue is declared. A message that is rejected unread also ends up in the dead queue. */
+/**
+ * Must be the same wherever the queue is declared; RabbitMQ refuses to change it on an existing queue.
+ * A message that is rejected unread also ends up in the dead queue.
+ * Single active consumer: only one worker at a time gets messages, another takes over when it stops. These steps check
+ * whether something was done before doing it, so two at once would do it twice. Research is slow and runs in parallel.
+ */
 export const queueOptions = (queue: QueueName) => ({
     durable: true,
     deadLetterExchange: "",
     deadLetterRoutingKey: deadQueue(queue),
+    arguments: { "x-single-active-consumer": queue !== QueueName.ResearchCasting },
 });
 
 /** The part of an AMQP channel that this file needs. */
@@ -46,7 +52,13 @@ interface TopologyChannel {
     assertExchange(name: string, type: "topic", options: { durable: boolean }): PromiseLike<unknown>;
     assertQueue(
         name: string,
-        options: { durable: boolean; messageTtl?: number; deadLetterExchange?: string; deadLetterRoutingKey?: string }
+        options: {
+            durable: boolean;
+            messageTtl?: number;
+            deadLetterExchange?: string;
+            deadLetterRoutingKey?: string;
+            arguments?: Readonly<Record<string, unknown>>;
+        }
     ): PromiseLike<unknown>;
     bindQueue(queue: string, exchange: string, routingKey: string): PromiseLike<unknown>;
 }

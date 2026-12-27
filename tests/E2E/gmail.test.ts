@@ -112,7 +112,7 @@ test("connects Gmail once, sends castings that arrive later, and asks again when
     });
     const { id: agencyId } = await database.db.agency.findFirstOrThrow();
 
-    let log = await withApp([AppPart.Api, AppPart.Bot], async () => {
+    let log = await withApp([AppPart.Gmail, AppPart.Bot], async () => {
         await say("/start");
         await say("open sesame");
         telegram.press({ chatId: CHAT, data: `agency:${agencyId}` });
@@ -138,7 +138,7 @@ test("connects Gmail once, sends castings that arrive later, and asks again when
     });
     const cards = () => telegram.sent.filter(({ text }) => String(text).includes("via tina"));
     const research = () => telegram.sent.filter(({ text }) => String(text).includes("Since 1998"));
-    log += await withApp([AppPart.Poller, AppPart.Worker], () => waitFor(() => research().length > 0));
+    log += await withApp([AppPart.Gmail, AppPart.Worker], () => waitFor(() => research().length > 0));
 
     expect(cards()).toMatchObject([{ chat_id: CHAT }]);
     await expect(database.db.sourceEmail.findMany()).resolves.toMatchObject([
@@ -146,7 +146,7 @@ test("connects Gmail once, sends castings that arrive later, and asks again when
     ]);
 
     google.revoked = true;
-    log += await withApp([AppPart.Poller], () =>
+    log += await withApp([AppPart.Gmail], () =>
         waitFor(() => telegram.sent.some(({ chat_id: chat }) => chat === ADMIN_CHAT))
     );
     expect(telegram.sent.slice(-2)).toMatchObject([

@@ -29,12 +29,12 @@ const GOOGLE_VARIABLES = [
 const BaseSchema = z.object({
     NODE_ENV: z.enum(NodeEnv).default(NodeEnv.Development),
     LOG_LEVEL: z.enum(LogLevel).default(LogLevel.Info),
-    API_PORT: z.coerce.number().int().positive().default(3000),
+    /** 0 takes any free port. */
+    API_PORT: z.coerce.number().int().nonnegative().default(3000),
 
-    /** What this process runs (D47). */
-    RUN_API: z.stringbool().default(true),
+    /** What this process runs, next to its health checks (D47). RUN_GMAIL: connecting mailboxes and polling them. */
+    RUN_GMAIL: z.stringbool().default(true),
     RUN_BOT: z.stringbool().default(true),
-    RUN_POLLER: z.stringbool().default(true),
     RUN_WORKER: z.stringbool().default(true),
 
     DATABASE_URL: z.url(),

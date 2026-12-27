@@ -2,9 +2,10 @@ import { createHttpApp } from "../../Entrypoints/Http/createHttpApp.js";
 import { Container } from "../container.js";
 import { createConnectMailbox, googleSettings } from "../useCases.js";
 
-/** HTTP endpoints. Returns how to stop them. */
+/** Health checks, and Google's callback when this process runs Gmail. Returns how to stop them. */
 export async function startApi(container: Container): Promise<() => Promise<void>> {
-    const connectMailbox = googleSettings(container) ? createConnectMailbox(container) : null;
+    const runsCallback = container.config.RUN_GMAIL && googleSettings(container);
+    const connectMailbox = runsCallback ? createConnectMailbox(container) : null;
     const app = createHttpApp({
         database: container.database(),
         connectMailbox: connectMailbox && ((input) => connectMailbox.execute(input)),
