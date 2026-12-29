@@ -35,6 +35,12 @@ spec:
             command: ["sh", "-c", "rabbitmq-diagnostics -q ping"]
           periodSeconds: 10
           timeoutSeconds: 5
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
         volumeMounts:
         - name: data
           mountPath: /var/lib/rabbitmq

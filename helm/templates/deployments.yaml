@@ -1,0 +1,53 @@
+{{- range $name, $d := .Values.deployments }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-{{ $name }}
+  labels:
+    app: app-{{ $name }}
+spec:
+  replicas: {{ $d.replicas }}
+  selector:
+    matchLabels:
+      app: app-{{ $name }}
+  strategy:
+    type: {{ $d.strategy }}
+  template:
+    metadata:
+      labels:
+        app: app-{{ $name }}
+    spec:
+      terminationGracePeriodSeconds: {{ $d.gracePeriod }}
+      # The app never calls the Kubernetes API
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: app
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - secretRef:
+                name: {{ $.Values.secretName }}
+          env:
+            {{- include "app.env" $ | nindent 12 }}
+            {{- range $flag := list "RUN_GMAIL" "RUN_BOT" "RUN_WORKER" }}
+            - name: {{ $flag }}
+              value: {{ eq $flag $d.run | quote }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 3000
+{{- end }}
