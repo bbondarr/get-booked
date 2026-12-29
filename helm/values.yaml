@@ -1,0 +1,40 @@
+image:
+  repository: get-booked
+  tag: dev
+
+# Created by hand from k8s/app-secret.yaml. Holds every setting with a password or a key,
+# including DATABASE_URL and RABBITMQ_URL.
+secretName: app-secret
+
+# Settings that are not secret. A name listed here overrides the same name in the secret.
+config:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  API_PORT: "3000"
+  GOOGLE_REDIRECT_URI: http://localhost:3000/oauth/google/callback
+  GMAIL_POLL_INTERVAL_SECONDS: "30"
+
+# For every pod of the app, the migration included
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+deployments:
+  api-poller:
+    run: RUN_GMAIL
+    strategy: RollingUpdate
+    gracePeriod: 60
+    replicas: 1
+  bot:
+    run: RUN_BOT
+    strategy: Recreate
+    gracePeriod: 30
+    replicas: 1
+  worker:
+    run: RUN_WORKER
+    strategy: RollingUpdate
+    gracePeriod: 120
+    replicas: 1

@@ -29,6 +29,44 @@ Run only one of the two at a time: they share port 3000 and the bot token.
 
 The app stops at startup and names what is missing when a required setting is empty. Only `APIFY_TOKEN` and `ADMIN_TELEGRAM_CHAT_ID` are optional.
 
+## Kubernetes (k3d)
+
+Requires `k3d`, `kubectl` and `helm`. Stop the app elsewhere first: one bot per token.
+
+1. Create the cluster and the namespace:
+
+   ```bash
+   k3d cluster create get-booked
+   kubectl create namespace get-booked
+   kubectl config set-context --current --namespace=get-booked
+   ```
+
+2. Copy each `k8s/*-secret.yaml.example` to the same name without `.example` and fill it in.
+3. Start Postgres and RabbitMQ, which are not part of the chart, and wait for them:
+
+   ```bash
+   kubectl apply -f k8s/postgres-secret.yaml -f k8s/rabbitmq-secret.yaml -f k8s/app-secret.yaml
+   kubectl apply -f k8s/postgres.yaml -f k8s/rabbitmq.yaml
+   kubectl rollout status deployment/postgres
+   kubectl rollout status deployment/rabbitmq
+   ```
+
+4. Build the image and install the app; the migration runs first:
+
+   ```bash
+   docker build -t get-booked:dev .
+   k3d image import get-booked:dev -c get-booked
+   helm upgrade --install get-booked ./helm --rollback-on-failure
+   ```
+
+5. Open it at `http://localhost:3000`:
+
+   ```bash
+   kubectl port-forward service/app-api-poller 3000:3000
+   ```
+
+For a new version of the code, build and import the image with a new tag and add `--set image.tag=<tag>` to the `helm` command: with an unchanged tag the pods are not replaced. After a change in a secret, apply it and run `kubectl rollout restart deployment app-api-poller app-bot app-worker`.
+
 ## Claude
 
 Set `ANTHROPIC_API_KEY` in `.env`. The worker asks Claude who a casting is for and researches each new brand, which costs API credit.
