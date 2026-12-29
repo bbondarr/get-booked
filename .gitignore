@@ -13,6 +13,8 @@ src/Infrastructure/Sources/Storage/generated/
 
 docs/PLAN.md
 docs/DECISIONS.md
+docs/ROADMAP.md
+k8s/*-secret.yaml
 
 # Real casting PDFs contain personal data (model names, addresses).
 # Commit only anonymised samples, named *.anon.pdf.

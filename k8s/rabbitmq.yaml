@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  labels:
+    app: rabbitmq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  strategy:
+    # Terminates all running pods of the current version before spinning up pods for the new version.
+    # Guaranteed downtime
+    type: Recreate
+  # Template is the blueprint for the pods that will be created by this deployment.
+  # Pods are matched by the labels in `selector.matchLabels`
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      hostname: rabbitmq
+      containers:
+      - name: rabbitmq
+        image: rabbitmq:4-management
+        ports:
+        - containerPort: 5672
+        envFrom:
+        - secretRef:
+            name: rabbitmq-secret
+        # Command to check if pod is ready
+        readinessProbe:
+          exec:
+            command: ["sh", "-c", "rabbitmq-diagnostics -q ping"]
+          periodSeconds: 10
+          timeoutSeconds: 5
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/rabbitmq
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: rabbitmq-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+    - name: management
+      port: 15672
+      targetPort: 15672
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rabbitmq-pvc
+spec:
+  accessModes:
+    # Provides read-write access to all pods in a single node
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
