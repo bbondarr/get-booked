@@ -1,6 +1,6 @@
 # The app and its commands (D16, D47). RUN_* variables choose which parts of the app run.
 
-FROM node:26-slim AS build
+FROM --platform=$BUILDPLATFORM node:26-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

@@ -1,6 +1,6 @@
 image:
-  repository: get-booked
-  tag: dev
+  repository: ghcr.io/bbondarr/get-booked
+  tag: ""
 
 # Created by hand from k8s/app-secret.yaml. Holds every setting with a password or a key,
 # including DATABASE_URL and RABBITMQ_URL.
