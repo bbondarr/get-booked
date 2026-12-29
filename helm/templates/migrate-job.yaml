@@ -16,7 +16,7 @@ spec:
         runAsUser: 1000
       containers:
         - name: migrate
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
           command: ["sh", "-c", "npx prisma migrate deploy && node dist/bin/seed.js"]
           securityContext:
             allowPrivilegeEscalation: false
