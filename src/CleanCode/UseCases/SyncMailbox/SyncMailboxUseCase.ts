@@ -32,7 +32,7 @@ export class SyncMailboxUseCase {
         private readonly publisher: EmailEventsPublisherInterface,
         private readonly messenger: MailboxMessengerInterface,
         private readonly logger: LoggerInterface
-    ) { }
+    ) {}
 
     /** Aborting `signal` stops after the email in progress. */
     async execute(signal: AbortSignal): Promise<void> {

@@ -105,21 +105,24 @@ describe("sendResearch", () => {
                     ],
                 },
             },
-            { method: "sendMessage", payload: { ...reply, parse_mode: "HTML" } },
+            {
+                method: "sendRichMessage",
+                payload: { ...reply, rich_message: { html: expect.stringContaining("Vela") } },
+            },
         ]);
     });
 
     test("sends a single photo on its own, and no photo at all when there is none", async () => {
         await send([shop]);
         await send([]);
-        expect(methods()).toEqual(["sendPhoto", "sendMessage", "sendMessage"]);
+        expect(methods()).toEqual(["sendPhoto", "sendRichMessage", "sendRichMessage"]);
     });
 
     test("when Telegram refuses the album, sends the photos one by one and says what is missing", async () => {
         const refused = { code: 400, description: "Bad Request: failed to get HTTP URL content" };
         telegram.fail("sendMediaGroup", refused);
         await send([shop, campaign]);
-        expect(methods()).toEqual(["sendMediaGroup", "sendPhoto", "sendPhoto", "sendMessage"]);
+        expect(methods()).toEqual(["sendMediaGroup", "sendPhoto", "sendPhoto", "sendRichMessage"]);
         expect(telegram.sent[0]?.["text"]).not.toContain("found");
 
         telegram.fail("sendPhoto", refused);

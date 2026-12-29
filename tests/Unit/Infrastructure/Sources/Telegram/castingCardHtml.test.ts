@@ -1,6 +1,6 @@
 import { describe, expect, test } from "@jest/globals";
-import { castingCardHtml } from "../../../../../src/Infrastructure/Sources/Telegram/castingCardHtml.js";
 import { castingCard } from "../../../../support/castingCard.js";
+import { castingCardHtml } from "../../../../../src/Infrastructure/Sources/Telegram/Html/castingCardHtml.js";
 
 const slot = (start: string, end: string) => ({
     startsAt: new Date(`2026-12-21T${start}:00Z`),
